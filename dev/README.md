@@ -1,8 +1,9 @@
 # Provider development with Tilt
 
 This directory contains a [Tilt](https://tilt.dev/) setup for developing
-`provider-opensearch`. It installs the latest released OpenEverest v2 core and
-then builds and deploys this provider, with live-reload on every code change.
+`provider-opensearch`. It installs the OpenEverest v2 core release `go.mod`
+requires and then builds and deploys this provider, with live-reload on every
+code change.
 
 You do **not** need a local checkout of the OpenEverest core.
 
@@ -79,7 +80,16 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 > "latest" resolution skips, and SemVer ranks `2.0.0-dev.N` above
 > `2.0.0-alpha.N`, so a range such as `>=2.0.0-0` would pick an older dev
 > release. `OPENEVEREST_VERSION` therefore defaults to the exact core version in
-> `go.mod`.
+> `go.mod`; move it together with that version. Left empty, Helm installs the
+> latest stable release, which is v1.
+>
+> While `go.mod` requires a commit of core `main` whose contract has changed since
+> the last release, the chart's stamp is a development value, such as
+> `2.0.0-alpha.2.next`, and no released core serves this provider: the chart
+> refuses to install on one, and the provider would stay unready there. Run the
+> core from that commit instead (the pseudo-version of
+> `github.com/openeverest/openeverest/v2` in `go.mod` ends with it), as described
+> below.
 
 ## Developing the core and the provider together
 
