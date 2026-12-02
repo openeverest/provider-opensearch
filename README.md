@@ -254,7 +254,7 @@ In the `dedicated` topology:
 | `3.7.0` | | `3.7.0` |
 <!-- END GENERATED: versions -->
 
-Source of truth: [definition/versions.yaml](definition/versions.yaml).
+Source of truth: [definition/versions.yaml](definition/versions.yaml). Every parameter users can set, with types and constraints, is in the generated [reference](docs/reference.md).
 
 Change `spec.version` on a running Instance, or pick a newer version when editing it in the UI,
 to upgrade it. The operator performs a rolling upgrade and the Instance reports `Updating` until
@@ -471,6 +471,7 @@ code generation, and the backup/restore interfaces are documented once for all p
 | `internal/provider/` | `ProviderInterface` implementation, backup interfaces, RBAC markers |
 | `internal/common/` | Component name constants |
 | `definition/` | Provider identity, component types, versions, topologies, backup classes |
+| `docs/reference.md` | Generated parameter reference (`make generate`, from `hack/reference-docs`); change the doc comments in `definition/`, not this file |
 | `charts/provider-opensearch/` | Helm chart (`generated/` is produced by `make generate`) |
 | `config/rbac/role.yaml` | Generated `ClusterRole` — do not edit |
 | `test/integration/` | Chainsaw suites (see its `README.md`) |
