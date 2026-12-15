@@ -485,6 +485,13 @@ make dev-down
 chart is not stamped with the OpenEverest the provider is built against — run `make generate`
 and commit the result.
 
+To release, run `make bump VERSION=X.Y.Z`, which sets the chart's `version` and `appVersion` and
+regenerates the files stamped with the release. Commit the result, with a
+[Compatibility](#compatibility) row for a new minor series, through a pull request, merge it,
+then tag `vX.Y.Z` on that commit. A pre-release such as `X.Y.Z-rc.1` needs its own bump
+commit. Release CI does not rewrite the version: it fails unless the tagged commit is stamped
+with the tag's version.
+
 The provider contract (`Validate` / `Sync` / `Status` / `Cleanup`), RBAC markers, watches,
 code generation, and the backup/restore interfaces are documented once for all providers in
 [PROVIDER_DEVELOPMENT.md](https://github.com/openeverest/provider-sdk/blob/main/PROVIDER_DEVELOPMENT.md).
