@@ -69,7 +69,7 @@ All settings live in `dev/.env` (see `dev/.env.example`). Common options:
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `INSTALL_OPENEVEREST` | `true` | Install the released OpenEverest core. |
-| `OPENEVEREST_VERSION` | `2.0.0-alpha.1` | Core chart version; defaults to the one this provider is built against. |
+| `OPENEVEREST_VERSION` | `2.0.0-alpha.2` | Core chart version; defaults to the one this provider is built against. |
 | `PROVIDER_NAMESPACE` | `default` | Namespace for the provider + operator. |
 | `ENABLE_MINIO` | `false` | Deploy an S3-compatible mock (`adobe/s3mock`) + a `BackupStorage` CR for backups. |
 | `K8S_CONTEXT` | _(unset)_ | Restrict Tilt to a specific Kubernetes context. |
