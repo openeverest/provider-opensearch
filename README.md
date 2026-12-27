@@ -318,8 +318,8 @@ Worth knowing:
   and the HTTP and transport ports. A change restarts the nodes one by one; the Instance is
   `Updating` until the restart finishes.
 - **External access** — the OpenSearch operator's own service is always `ClusterIP`; it has no
-  field to change that. Setting `spec.components.engine.service.serviceType` to `LoadBalancer`
-  or `NodePort` makes the provider create and manage a second service, `<name>-exposed`,
+  field to change that. Setting `spec.components.engine.service.type` to `LoadBalancer` or
+  `NodePort` makes the provider create and manage a second service, `<name>-exposed`,
   pointing at the same pods, exposing only the REST API port (9200). Annotations
   (`service.annotations`) are applied to the operator's main service regardless of type.
   Reverting to `ClusterIP` (or unsetting `service`) removes the `<name>-exposed` service.
@@ -396,7 +396,7 @@ Worth knowing:
       engine:
         replicas: 3
         service:
-          serviceType: LoadBalancer
+          type: LoadBalancer
   ```
 
   Clients then verify `https://search.company.com:9200` with the company CA. See
@@ -412,7 +412,7 @@ Worth knowing:
   block restarts of a yellow cluster and need spare disk).
 - **Dashboards** — an optional `dashboards` component deploys OpenSearch Dashboards as part of
   the same `OpenSearchCluster`. Supported fields: `replicas`, `resources`, and `service`
-  (`serviceType`, `annotations`, `loadBalancerService.sourceRanges` — the operator supports a
+  (`type`, `annotations`, `loadBalancerSourceRanges` — the operator supports a
   real service type for Dashboards, unlike the main engine). TLS is always generated, and the
   version always matches the engine's (admission rejects a different one). On a new Instance,
   Dashboards starts once the cluster has initialized, so it never races the cluster's first

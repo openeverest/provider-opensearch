@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"time"
 
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // Compile-time interface checks.
@@ -84,8 +85,7 @@ func backupExecutionStatus(osClient *openSearchClient, repo string, info *snapsh
 			exec.CompletedAt = &t
 		}
 		if size, err := osClient.getSnapshotSize(repo, info.Snapshot); err == nil && size > 0 {
-			s := fmt.Sprintf("%d", size)
-			exec.Size = &s
+			exec.Size = resource.NewQuantity(size, resource.BinarySI)
 		}
 	case snapshotStatePartial, snapshotStateFailed, snapshotStateIncompatible:
 		exec.State = backupv1alpha1.BackupStateFailed

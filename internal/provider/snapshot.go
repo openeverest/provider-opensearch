@@ -8,11 +8,12 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/definition/backupclasses"
+	"github.com/openeverest/provider-opensearch/internal/openeverestcompat"
 )
 
 // s3RepoType is the repository type name the repository-s3 plugin registers
@@ -128,7 +129,7 @@ func liveSnapshotRepository(live *opensearchv1.OpenSearchCluster, name string) (
 // per-client CA or skip-verify setting (see class.yaml): such a storage is
 // rejected.
 func s3RepositorySettings(c *controller.Context, bs *backupv1alpha1.BackupStorage, basePath string) (map[string]string, error) {
-	params, _, err := c.BackupStorageS3(bs)
+	params, _, err := openeverestcompat.BackupStorageS3(c, bs)
 	if err != nil {
 		return nil, err
 	}

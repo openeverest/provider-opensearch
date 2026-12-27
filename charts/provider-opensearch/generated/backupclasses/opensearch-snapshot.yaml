@@ -4,7 +4,7 @@ apiVersion: backup.openeverest.io/v1alpha1
 kind: BackupClass
 metadata:
   annotations:
-    openeverest.io/contract-version: 2.0.0-alpha.2
+    openeverest.io/contract-version: 2.0.0-alpha.2.next
     openeverest.io/provider-version: 0.3.0
   name: opensearch-snapshot
 spec:
@@ -61,6 +61,7 @@ spec:
       type: object
   providerManaged:
     limits: {}
+    pitr: None
     pitrParametersSchema:
       openAPIV3Schema:
         description: |-
@@ -70,7 +71,6 @@ spec:
         type: object
     providerRef:
       name: opensearch
-    supportsPITR: false
   restoreParametersSchema:
     openAPIV3Schema:
       description: |-

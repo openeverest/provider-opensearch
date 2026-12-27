@@ -15,4 +15,4 @@ spec:
       storage:
         size: 10Gi
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer

@@ -175,7 +175,7 @@ Most of these are natively handled by the operator; the provider work is mapping
 - [x] **Version upgrades** — change `spec.components.engine.version`; operator performs a rolling upgrade. Validate: no downgrade, no jump over more than one major version
 - [x] **Storage expansion** — `engine.storage.size` increase → `diskSize`; validate StorageClass `allowVolumeExpansion`, keep the same unit (`Gi`)
 - [x] **Custom configuration** — `engine.parameters.configuration` (`opensearch.yml` fragment) → `nodePools[].additionalConfig`; block keys the provider owns (TLS, security, discovery)
-- [x] **Service exposure** — `engine.service`: annotations map onto `general.annotations` on the operator's own service (always `ClusterIP`, no field to change that). `serviceType: LoadBalancer`/`NodePort` and `loadBalancerService.sourceRanges` are served by a separate `<name>-exposed` Service the provider manages directly, selecting the same pods — the operator has no field for this (its own `NewNodePortService` builder exists but is never wired into its reconciler)
+- [x] **Service exposure** — `engine.service`: annotations map onto `general.annotations` on the operator's own service (always `ClusterIP`, no field to change that). `type: LoadBalancer`/`NodePort` and `loadBalancerSourceRanges` are served by a separate `<name>-exposed` Service the provider manages directly, selecting the same pods — the operator has no field for this (its own `NewNodePortService` builder exists but is never wired into its reconciler)
 - [x] **Dashboards** — optional `dashboards` component (type `dashboards`, image `opensearchproject/opensearch-dashboards`, version pinned in the same bundle as the engine): replicas, resources, service exposure, generated TLS. No UI form field yet, API-only — matches `backupAgent` in provider-percona-server-mongodb, the only other optional-component precedent, which also has none
 - [ ] Plugins list parameter (`general.pluginsList`) — curated, since plugins are downloaded at pod start
 - [ ] Chainsaw suites: upgrade, storage expansion, dashboards
@@ -198,7 +198,7 @@ scheduled **Snapshot Management** policies (`OpensearchSnapshotPolicy`); it has 
 snapshot or restore CR**. `Instance.spec.dataSource` requires a `ProviderManaged` BackupClass, so
 the provider drives snapshots itself through the OpenSearch REST API.
 
-- [x] BackupClass `opensearch-snapshot` (`executionMode: ProviderManaged`, `supportsPITR: false`)
+- [x] BackupClass `opensearch-snapshot` (`executionMode: ProviderManaged`, `pitr: None`)
 - [x] `spec.backup.storages[]` → `general.snapshotRepositories[]` (S3 / S3-compatible, e.g. MinIO); add `repository-s3` to `pluginsList`
 - [x] S3 credentials from `BackupStorage` secret → `general.keystore` (`s3.client.<name>.access_key` / `secret_key`). Not verified: whether the operator restarts nodes to pick up a *changed* credentials secret on an already-running cluster (`_nodes/reload_secure_settings` vs. a rolling restart) — only the initial registration was tested live
 - [x] Authenticated REST client in the provider (admin credentials + operator-generated CA) — shared helper (`opensearch_client.go`), used by backup today, ready for restore and status

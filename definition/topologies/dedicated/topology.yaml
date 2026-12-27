@@ -391,7 +391,7 @@ ui:
             maxRows: 8
         externalAccess:
           uiType: select
-          path: spec.components.engine.service.serviceType
+          path: spec.components.engine.service.type
           fieldParams:
             label: "External access"
             defaultValue: "ClusterIP"

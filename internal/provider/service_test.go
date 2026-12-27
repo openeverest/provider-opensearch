@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -36,7 +36,7 @@ func TestSyncExposedService(t *testing.T) {
 
 	t.Run("ClusterIP: nothing is created", func(t *testing.T) {
 		engine := validEngine()
-		engine.Service = &corev1alpha1.Service{ServiceType: corev1.ServiceTypeClusterIP}
+		engine.Service = &corev1alpha1.Service{Type: corev1.ServiceTypeClusterIP}
 		c, cl := newTestContext(t, testInstance(engine))
 
 		require.NoError(t, syncExposedService(c, engine, clientPodSelector(testName, common.TopologyStandard, nil)))
@@ -48,11 +48,9 @@ func TestSyncExposedService(t *testing.T) {
 	t.Run("LoadBalancer: creates the exposed service", func(t *testing.T) {
 		engine := validEngine()
 		engine.Service = &corev1alpha1.Service{
-			ServiceType: corev1.ServiceTypeLoadBalancer,
-			Annotations: map[string]string{"example.com/lb": "internal"},
-			LoadBalancerService: &corev1alpha1.LoadBalancerService{
-				SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-			},
+			Type:                     corev1.ServiceTypeLoadBalancer,
+			Annotations:              map[string]string{"example.com/lb": "internal"},
+			LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 		}
 		c, cl := newTestContext(t, testInstance(engine))
 
@@ -74,10 +72,8 @@ func TestSyncExposedService(t *testing.T) {
 	t.Run("NodePort: no source ranges applied", func(t *testing.T) {
 		engine := validEngine()
 		engine.Service = &corev1alpha1.Service{
-			ServiceType: corev1.ServiceTypeNodePort,
-			LoadBalancerService: &corev1alpha1.LoadBalancerService{
-				SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-			},
+			Type:                     corev1.ServiceTypeNodePort,
+			LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 		}
 		c, cl := newTestContext(t, testInstance(engine))
 
@@ -91,13 +87,13 @@ func TestSyncExposedService(t *testing.T) {
 
 	t.Run("reverting to ClusterIP removes a previously created service", func(t *testing.T) {
 		engine := validEngine()
-		engine.Service = &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer}
+		engine.Service = &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer}
 		c, cl := newTestContext(t, testInstance(engine))
 		require.NoError(t, syncExposedService(c, engine, clientPodSelector(testName, common.TopologyStandard, nil)))
 		_, err := getService(t, cl, exposedServiceName(testName))
 		require.NoError(t, err, "precondition: the service was created")
 
-		engine.Service.ServiceType = corev1.ServiceTypeClusterIP
+		engine.Service.Type = corev1.ServiceTypeClusterIP
 		require.NoError(t, syncExposedService(c, engine, clientPodSelector(testName, common.TopologyStandard, nil)))
 
 		_, err = getService(t, cl, exposedServiceName(testName))
@@ -113,12 +109,12 @@ func TestValidateServiceType(t *testing.T) {
 	}{
 		{name: "nil", svc: nil},
 		{name: "empty", svc: &corev1alpha1.Service{}},
-		{name: "ClusterIP", svc: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeClusterIP}},
-		{name: "LoadBalancer", svc: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeLoadBalancer}},
-		{name: "NodePort", svc: &corev1alpha1.Service{ServiceType: corev1.ServiceTypeNodePort}},
+		{name: "ClusterIP", svc: &corev1alpha1.Service{Type: corev1.ServiceTypeClusterIP}},
+		{name: "LoadBalancer", svc: &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer}},
+		{name: "NodePort", svc: &corev1alpha1.Service{Type: corev1.ServiceTypeNodePort}},
 		{
 			name:    "ExternalName is unsupported",
-			svc:     &corev1alpha1.Service{ServiceType: corev1.ServiceTypeExternalName},
+			svc:     &corev1alpha1.Service{Type: corev1.ServiceTypeExternalName},
 			wantErr: true,
 		},
 	}

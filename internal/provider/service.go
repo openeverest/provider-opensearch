@@ -9,11 +9,11 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
-// supportedServiceTypes are the engine.service.serviceType values the
+// supportedServiceTypes are the engine.service.type values the
 // provider accepts. ExternalName makes no sense for exposing a cluster this
 // way, so it is not offered.
 var supportedServiceTypes = []corev1.ServiceType{
@@ -36,7 +36,7 @@ func exposedServiceName(instanceName string) string {
 // it otherwise (e.g. the user reverted to the default ClusterIP).
 func syncExposedService(c *controller.Context, engine corev1alpha1.ComponentSpec, selector map[string]string) error {
 	svc := engine.Service
-	if svc == nil || svc.ServiceType == "" || svc.ServiceType == corev1.ServiceTypeClusterIP {
+	if svc == nil || svc.Type == "" || svc.Type == corev1.ServiceTypeClusterIP {
 		return deleteExposedService(c)
 	}
 
@@ -46,7 +46,7 @@ func syncExposedService(c *controller.Context, engine corev1alpha1.ComponentSpec
 	exposed := &corev1.Service{
 		ObjectMeta: meta,
 		Spec: corev1.ServiceSpec{
-			Type: svc.ServiceType,
+			Type: svc.Type,
 			// The main service already covers transport/metrics/rca for
 			// in-cluster use; only the REST API should be reachable from
 			// outside the cluster.
@@ -60,9 +60,8 @@ func syncExposedService(c *controller.Context, engine corev1alpha1.ComponentSpec
 		},
 	}
 
-	if svc.ServiceType == corev1.ServiceTypeLoadBalancer && svc.LoadBalancerService != nil {
-		ranges := svc.LoadBalancerService.SourceRanges.NormalizedSourceRanges()
-		if len(ranges) > 0 {
+	if svc.Type == corev1.ServiceTypeLoadBalancer {
+		if ranges := svc.LoadBalancerSourceRanges.NormalizedSourceRanges(); len(ranges) > 0 {
 			exposed.Spec.LoadBalancerSourceRanges = []string(ranges)
 		}
 	}
@@ -125,12 +124,12 @@ func deleteExposedService(c *controller.Context) error {
 
 // validateServiceType rejects a service type the provider does not support.
 func validateServiceType(path *field.Path, svc *corev1alpha1.Service) field.ErrorList {
-	if svc == nil || svc.ServiceType == "" || slices.Contains(supportedServiceTypes, svc.ServiceType) {
+	if svc == nil || svc.Type == "" || slices.Contains(supportedServiceTypes, svc.Type) {
 		return nil
 	}
 	supported := make([]string, 0, len(supportedServiceTypes))
 	for _, t := range supportedServiceTypes {
 		supported = append(supported, string(t))
 	}
-	return field.ErrorList{field.NotSupported(path, svc.ServiceType, supported)}
+	return field.ErrorList{field.NotSupported(path, svc.Type, supported)}
 }

@@ -56,11 +56,11 @@ spec:
             enabled: true
             cron: "0 2 * * *"
             retention:
-              type: count
+              type: Count
               count: 7
           - name: monthly
             enabled: true
             cron: "0 3 1 * *"
             retention:
-              type: time
+              type: Time
               duration: 2m

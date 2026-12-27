@@ -185,7 +185,7 @@ spec:
                 components:
                   engine:
                     service:
-                      serviceType: ClusterIP
+                      type: ClusterIP
         - error:
             resource:
               apiVersion: v1

@@ -9,7 +9,7 @@
 #   backupStorageClasses: BackupStorageClasses the engine writes to, with their
 #     auth modes, the parameters it supports (parametersSchema narrows the
 #     storage class's schema) and the spec.tls settings it honours (tls).
-#   providerManaged.supportsPITR: advertise PITR capability to Restore validation.
+#   providerManaged.pitr: advertise PITR capability (Supported or None) to Restore validation.
 #   providerManaged.limits: caps the runtime enforces against Instance.spec.backup.
 #     maxStorages, maxPITREnabledStorages, maxSchedulesPerStorage — unset means unlimited.
 #   providerManaged.pitrParametersSchema.openAPIV3Schema: Go type name (in this
@@ -49,6 +49,6 @@ providerManaged:
     limits: {}
     pitrParametersSchema:
         openAPIV3Schema: OpensearchSnapshotPITRParameters
-    supportsPITR: false
+    pitr: None
 restoreParametersSchema:
     openAPIV3Schema: OpensearchSnapshotRestoreParameters

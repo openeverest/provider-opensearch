@@ -230,8 +230,8 @@ load-openeverest-controller-image: ## Import the OpenEverest controller image in
 
 .PHONY: install-crds
 install-crds: ## Install the OpenEverest CRDs of the core version pinned in go.mod, and the OpenSearch operator CRDs.
-	go mod download github.com/openeverest/openeverest/v2
-	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/v2)/config/crd/bases"
+	go mod download github.com/openeverest/openeverest/api/v2
+	kubectl apply --server-side --force-conflicts -f "$$(go list -m -f '{{.Dir}}' github.com/openeverest/openeverest/api/v2)/crds"
 	for crd in $(OPENSEARCH_OPERATOR_CRDS); do \
 		curl -fsSL https://raw.githubusercontent.com/opensearch-project/opensearch-k8s-operator/opensearch-operator-$(OPENSEARCH_OPERATOR_VERSION)/charts/opensearch-operator/files/opensearch.org_$$crd.yaml \
 			| kubectl apply --server-side -f - || exit 1; \

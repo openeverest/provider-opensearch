@@ -17,8 +17,8 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -167,7 +167,7 @@ func TestValidateVersionChange(t *testing.T) {
 
 func existingCluster(runningVersion string, storageClass *string) *opensearchv1.OpenSearchCluster {
 	return &opensearchv1.OpenSearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, OwnerReferences: controlledByTestInstance()},
 		Spec: opensearchv1.ClusterSpec{NodePools: []opensearchv1.NodePool{{
 			Component: nodePoolName,
 			DiskSize:  resource.MustParse("10Gi"),

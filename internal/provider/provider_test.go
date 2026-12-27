@@ -11,6 +11,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/utils/ptr"
@@ -19,10 +20,10 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
+	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
+	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -42,6 +43,12 @@ func testScheme(t *testing.T) *runtime.Scheme {
 	require.NoError(t, corev1alpha1.AddToScheme(scheme))
 	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
 	require.NoError(t, New().Types()(scheme))
+	// The provider reads and writes cert-manager kinds unstructured, without
+	// registering them. The fake client stores only the metadata of an
+	// unregistered kind once Apply has read it as PartialObjectMetadata, so
+	// the test scheme knows the Certificate as an unstructured kind.
+	scheme.AddKnownTypeWithName(certificateGVK, &unstructured.Unstructured{})
+	scheme.AddKnownTypeWithName(certificateGVK.GroupVersion().WithKind(certificateGVK.Kind+"List"), &unstructured.UnstructuredList{})
 	return scheme
 }
 
@@ -94,6 +101,19 @@ func validEngine() corev1alpha1.ComponentSpec {
 		},
 		Storage: &corev1alpha1.Storage{Size: resource.MustParse("10Gi")},
 	}
+}
+
+// controlledByTestInstance is the owner reference Apply sets: the provider
+// only updates an object the Instance controls, so a fixture standing for an
+// object an earlier Sync applied carries it.
+func controlledByTestInstance() []metav1.OwnerReference {
+	return []metav1.OwnerReference{{
+		APIVersion: corev1alpha1.GroupVersion.String(),
+		Kind:       "Instance",
+		Name:       testName,
+		UID:        "uid",
+		Controller: ptr.To(true),
+	}}
 }
 
 func newTestContext(t *testing.T, in *corev1alpha1.Instance, objs ...client.Object) (*controller.Context, client.Client) {
@@ -301,7 +321,7 @@ func TestSync(t *testing.T) {
 		// Status.Version is what the operator reports once it has rolled the
 		// upgrade out; Spec.General.Version is what was last requested.
 		existing := &opensearchv1.OpenSearchCluster{
-			ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace},
+			ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, OwnerReferences: controlledByTestInstance()},
 			Spec:       opensearchv1.ClusterSpec{General: opensearchv1.GeneralConfig{Version: "3.7.0"}},
 			Status:     opensearchv1.ClusterStatus{Version: "3.7.0"},
 		}
@@ -320,6 +340,7 @@ func TestSync(t *testing.T) {
 	t.Run("keeps the operator finalizer", func(t *testing.T) {
 		existing := &opensearchv1.OpenSearchCluster{ObjectMeta: metav1.ObjectMeta{
 			Name: testName, Namespace: testNamespace, Finalizers: []string{"Opensearch"},
+			OwnerReferences: controlledByTestInstance(),
 		}}
 		c, cl := newTestContext(t, testInstance(validEngine()), existing)
 
@@ -417,11 +438,9 @@ func TestBuildDashboardsConfig(t *testing.T) {
 	t.Run("service exposure", func(t *testing.T) {
 		dashboards := corev1alpha1.ComponentSpec{
 			Service: &corev1alpha1.Service{
-				ServiceType: corev1.ServiceTypeLoadBalancer,
-				Annotations: map[string]string{"example.com/lb": "internal"},
-				LoadBalancerService: &corev1alpha1.LoadBalancerService{
-					SourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
-				},
+				Type:                     corev1.ServiceTypeLoadBalancer,
+				Annotations:              map[string]string{"example.com/lb": "internal"},
+				LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
 			},
 		}
 

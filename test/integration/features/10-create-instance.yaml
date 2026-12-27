@@ -27,10 +27,9 @@ spec:
                 max_clause_count: 10000000
           cluster.routing.allocation.disk.threshold_enabled: false
       service:
-        serviceType: LoadBalancer
-        loadBalancerService:
-          sourceRanges:
-            - 198.51.100.0/24
+        type: LoadBalancer
+        loadBalancerSourceRanges:
+          - 198.51.100.0/24
     dashboards:
       replicas: 2
       resources:
