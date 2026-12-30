@@ -138,10 +138,13 @@ spec:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \
                 -p '{"spec":{"components":{"dashboards":{"version":"3.7.0"}}}}'
+            # The standard topology's supportedFields leave out a component
+            # version pin, so the runtime refuses it before the provider
+            # compares it with the engine's.
             check:
               ($error != null): true
               (contains($stderr, 'spec.components[dashboards].version')): true
-              (contains($stderr, 'must match the engine version 3.8.0')): true
+              (contains($stderr, 'the provider does not support this field in the standard topology')): true
         - script:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \
