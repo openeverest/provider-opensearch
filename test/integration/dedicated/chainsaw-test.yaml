@@ -63,7 +63,7 @@ spec:
             check:
               ($error != null): true
               (contains($stderr, 'spec.topology.type')): true
-              (contains($stderr, 'cannot be changed after creation')): true
+              (contains($stderr, 'cannot be changed from "dedicated" to "standard"')): true
         - script:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \

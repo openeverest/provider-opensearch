@@ -116,7 +116,7 @@ spec:
             check:
               ($error != null): true
               (contains($stderr, 'spec.components[engine].storage.storageClass')): true
-              (contains($stderr, 'cannot be changed after creation')): true
+              (contains($stderr, 'may not be changed or removed once set')): true
         - script:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \
