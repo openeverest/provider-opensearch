@@ -9,7 +9,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/intstr"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
@@ -34,7 +34,7 @@ func exposedServiceName(instanceName string) string {
 // syncExposedService creates or updates the provider-managed exposed Service
 // when engine.Service asks for LoadBalancer or NodePort access, and removes
 // it otherwise (e.g. the user reverted to the default ClusterIP).
-func syncExposedService(c *controller.Context, engine corev1alpha1.ComponentSpec, selector map[string]string) error {
+func syncExposedService(c *controller.Context, engine oecorev1.ComponentSpec, selector map[string]string) error {
 	svc := engine.Service
 	if svc == nil || svc.Type == "" || svc.Type == corev1.ServiceTypeClusterIP {
 		return deleteExposedService(c)
@@ -123,7 +123,7 @@ func deleteExposedService(c *controller.Context) error {
 }
 
 // validateServiceType rejects a service type the provider does not support.
-func validateServiceType(path *field.Path, svc *corev1alpha1.Service) field.ErrorList {
+func validateServiceType(path *field.Path, svc *oecorev1.Service) field.ErrorList {
 	if svc == nil || svc.Type == "" || slices.Contains(supportedServiceTypes, svc.Type) {
 		return nil
 	}

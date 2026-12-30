@@ -55,7 +55,7 @@ spec:
       try:
         - patch:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -78,7 +78,7 @@ spec:
         # the Upgrading operation and stays available.
         - assert:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -92,7 +92,7 @@ spec:
                 -p '{"status":{"version":"3.8.0"}}'
         - assert:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -177,7 +177,7 @@ spec:
       try:
         - patch:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance

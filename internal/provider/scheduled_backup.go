@@ -15,9 +15,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
@@ -30,7 +30,7 @@ const backupClassName = "opensearch-snapshot"
 // instanceLabel is set by c.ObjectMeta on every resource this provider
 // creates; used to scope the OpensearchSnapshotPolicy cleanup list to this
 // Instance.
-const instanceLabel = "app.kubernetes.io/instance"
+const instanceLabel = controller.InstanceLabel
 
 // snapshotDateFormat is the date part of the snapshot names Snapshot
 // Management generates (<policy>-<date>-<random>). Those names become Backup
@@ -80,7 +80,7 @@ func syncScheduledBackups(c *controller.Context) error {
 	return deleteStaleSnapshotPolicies(c, want)
 }
 
-func buildSnapshotPolicy(c *controller.Context, storageName string, sched corev1alpha1.InstanceBackupSchedule) (*opensearchv1.OpensearchSnapshotPolicy, error) {
+func buildSnapshotPolicy(c *controller.Context, storageName string, sched oecorev1.InstanceBackupSchedule) (*opensearchv1.OpensearchSnapshotPolicy, error) {
 	name := snapshotPolicyName(c.Name(), sched.Name)
 	cron := opensearchv1.CronSchedule{Cron: opensearchv1.CronExpression{Expression: sched.Cron, Timezone: "UTC"}}
 
@@ -124,17 +124,17 @@ func buildSnapshotPolicy(c *controller.Context, storageName string, sched corev1
 // is omitted, the operator then sees the stored policy differ from the CR and
 // rewrites it on every reconcile, and every rewrite restarts the SM job before
 // it ever runs.
-func snapshotDeleteCondition(retention *corev1alpha1.BackupScheduleRetention) (*opensearchv1.SnapshotDeleteCondition, error) {
+func snapshotDeleteCondition(retention *oecorev1.BackupScheduleRetention) (*opensearchv1.SnapshotDeleteCondition, error) {
 	if retention == nil {
 		return nil, nil
 	}
 	switch retention.Type {
-	case corev1alpha1.BackupScheduleRetentionTypeCount:
+	case oecorev1.BackupScheduleRetentionTypeCount:
 		if retention.Count == nil {
 			return nil, nil
 		}
 		return &opensearchv1.SnapshotDeleteCondition{MaxCount: ptr.To(int(*retention.Count)), MinCount: ptr.To(1)}, nil
-	case corev1alpha1.BackupScheduleRetentionTypeTime:
+	case oecorev1.BackupScheduleRetentionTypeTime:
 		maxAge, err := retentionMaxAge(retention.Duration)
 		if err != nil {
 			return nil, err
@@ -217,7 +217,7 @@ func (m *SnapshotMirror) Start(ctx context.Context) error {
 
 func (m *SnapshotMirror) mirrorAll(ctx context.Context) {
 	l := log.FromContext(ctx).WithName("snapshot-mirror")
-	instances := &corev1alpha1.InstanceList{}
+	instances := &oecorev1.InstanceList{}
 	if err := m.client.List(ctx, instances); err != nil {
 		l.Error(err, "list instances")
 		return
@@ -237,7 +237,7 @@ func (m *SnapshotMirror) mirrorAll(ctx context.Context) {
 // hasSchedules reports whether the Instance has backups enabled with any
 // schedule, enabled or not: Backup CRs of a disabled schedule still need
 // pruning while its retention catches up.
-func hasSchedules(in *corev1alpha1.Instance) bool {
+func hasSchedules(in *oecorev1.Instance) bool {
 	if in.Spec.Backup == nil || !in.Spec.Backup.Enabled {
 		return false
 	}
@@ -296,7 +296,7 @@ func mirrorScheduledBackups(c *controller.Context) error {
 		for i := range backups {
 			b := &backups[i]
 			if b.Spec.ScheduleName == "" || b.Spec.StorageRef.Name != storage.StorageRef.Name ||
-				b.Status.State != backupv1alpha1.BackupStateSucceeded || !b.DeletionTimestamp.IsZero() ||
+				b.Status.State != backupv1.BackupStateSucceeded || !b.DeletionTimestamp.IsZero() ||
 				existing[b.Name] {
 				continue
 			}
@@ -318,18 +318,18 @@ func mirrorScheduledBackups(c *controller.Context) error {
 // InstanceDeletionPolicy (Cascade/Retain) governs cleanup — a Kubernetes
 // ownerReference here would bypass that.
 func mirrorSnapshot(c *controller.Context, storageName, scheduleName, snapshotName string) error {
-	backup := &backupv1alpha1.Backup{
+	backup := &backupv1.Backup{
 		ObjectMeta: c.ObjectMeta(snapshotName),
-		Spec: backupv1alpha1.BackupSpec{
-			Origin: backupv1alpha1.BackupOrigin{
-				Type:        backupv1alpha1.BackupOriginTypeInstance,
-				InstanceRef: &commonv1alpha1.ObjectRef{Name: c.Name()},
+		Spec: backupv1.BackupSpec{
+			Origin: backupv1.BackupOrigin{
+				Type:        backupv1.BackupOriginTypeInstance,
+				InstanceRef: &commonv1.ObjectRef{Name: c.Name()},
 			},
-			ClassRef:   commonv1alpha1.ObjectRef{Name: backupClassName},
-			StorageRef: commonv1alpha1.ObjectRef{Name: storageName},
+			ClassRef:   commonv1.ObjectRef{Name: backupClassName},
+			StorageRef: commonv1.ObjectRef{Name: storageName},
 			// Retention removes the snapshot; deleting the Backup CR by hand
 			// should remove it too, like an on-demand backup.
-			DeletionPolicy: backupv1alpha1.BackupDeletionPolicyDelete,
+			DeletionPolicy: backupv1.BackupDeletionPolicyDelete,
 			ScheduleName:   scheduleName,
 		},
 	}

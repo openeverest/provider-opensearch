@@ -1,6 +1,6 @@
 # Instances whose certificate or issuer cannot be used: the provider holds
 # them in Pending, with the reason on their Ready condition, until it can.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: wrong-name
@@ -20,7 +20,7 @@ spec:
       storage:
         size: 10Gi
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: pkcs1-key
@@ -40,7 +40,7 @@ spec:
       storage:
         size: 10Gi
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: missing-cert
@@ -60,7 +60,7 @@ spec:
       storage:
         size: 10Gi
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: missing-issuer

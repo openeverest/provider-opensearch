@@ -74,6 +74,7 @@ spec:
               type: string
           type: object
       type: opensearch
+  defaultTopology: standard
   defaultVersion: 3.8.0
   monitoring:
     componentTypes:

@@ -3,7 +3,7 @@
 This roadmap describes how the OpenEverest provider for OpenSearch is built: what the MVP
 contains, and which capabilities are added afterwards, in which order and why.
 
-The provider translates an OpenEverest `Instance` (`core.openeverest.io/v1alpha1`) into an
+The provider translates an OpenEverest `Instance` (`core.openeverest.io/v1`) into an
 `OpenSearchCluster` (`opensearch.org/v1`) reconciled by the community
 [OpenSearch Kubernetes Operator](https://github.com/opensearch-project/opensearch-k8s-operator).
 It is scaffolded with [provider-sdk](https://github.com/openeverest/provider-sdk) and follows the

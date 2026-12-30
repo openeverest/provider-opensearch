@@ -141,7 +141,7 @@ spec:
               ($error != null): true
         - patch:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: tls-issuer
@@ -154,7 +154,7 @@ spec:
         - assert:
             timeout: 2m
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: tls-issuer
@@ -202,7 +202,7 @@ spec:
         - assert:
             timeout: 10m
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: tls-issuer

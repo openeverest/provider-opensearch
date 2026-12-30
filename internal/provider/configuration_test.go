@@ -8,10 +8,10 @@ import (
 	"github.com/stretchr/testify/require"
 	"k8s.io/apimachinery/pkg/runtime"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 )
 
-func engineWithConfiguration(t *testing.T, configuration string) corev1alpha1.ComponentSpec {
+func engineWithConfiguration(t *testing.T, configuration string) oecorev1.ComponentSpec {
 	t.Helper()
 	engine := validEngine()
 	raw, err := json.Marshal(map[string]string{"configuration": configuration})

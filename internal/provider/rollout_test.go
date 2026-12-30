@@ -12,7 +12,7 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
@@ -31,7 +31,7 @@ func TestRolloutGate(t *testing.T) {
 	// syncAgain runs Sync on the stored Instance, as the runtime would.
 	syncAgain := func(t *testing.T, cl client.Client) *controller.Context {
 		t.Helper()
-		in := &corev1alpha1.Instance{}
+		in := &oecorev1.Instance{}
 		require.NoError(t, cl.Get(ctx, key, in))
 		c := controller.NewContext(ctx, cl, in, common.ProviderName)
 		require.NoError(t, New().Sync(c))
@@ -41,17 +41,17 @@ func TestRolloutGate(t *testing.T) {
 	// OpenSearch version, which the Instance does not pin.
 	releaseNewDefault := func(t *testing.T, cl client.Client) {
 		t.Helper()
-		p := &corev1alpha1.Provider{}
+		p := &oecorev1.Provider{}
 		require.NoError(t, cl.Get(ctx, client.ObjectKey{Name: common.ProviderName}, p))
 		ct := p.Spec.ComponentTypes[common.ComponentTypeOpensearch]
 		ct.DefaultVersion = "3.7.0"
 		p.Spec.ComponentTypes[common.ComponentTypeOpensearch] = ct
-		p.Spec.Release = &corev1alpha1.Release{Version: "0.4.0"}
+		p.Spec.Release = &oecorev1.Release{Version: "0.4.0"}
 		require.NoError(t, cl.Update(ctx, p))
 	}
-	updateInstance := func(t *testing.T, cl client.Client, mutate func(*corev1alpha1.Instance)) {
+	updateInstance := func(t *testing.T, cl client.Client, mutate func(*oecorev1.Instance)) {
 		t.Helper()
-		in := &corev1alpha1.Instance{}
+		in := &oecorev1.Instance{}
 		require.NoError(t, cl.Get(ctx, key, in))
 		mutate(in)
 		require.NoError(t, cl.Update(ctx, in))
@@ -99,8 +99,8 @@ func TestRolloutGate(t *testing.T) {
 		releaseNewDefault(t, cl)
 		token := syncAgain(t, cl).GetPendingMaintenance()[0].ApprovalToken
 
-		updateInstance(t, cl, func(in *corev1alpha1.Instance) {
-			in.Spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: token}
+		updateInstance(t, cl, func(in *oecorev1.Instance) {
+			in.Spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: token}
 		})
 		c := syncAgain(t, cl)
 
@@ -108,15 +108,15 @@ func TestRolloutGate(t *testing.T) {
 		assert.Equal(t, "3.7.0", getCluster(t, cl).Spec.General.Version)
 
 		// Once applied, nothing is pending even without the approval.
-		updateInstance(t, cl, func(in *corev1alpha1.Instance) { in.Spec.Maintenance = nil })
+		updateInstance(t, cl, func(in *oecorev1.Instance) { in.Spec.Maintenance = nil })
 		assert.Empty(t, syncAgain(t, cl).GetPendingMaintenance())
 	})
 
 	t.Run("applies a provider-initiated change within the tolerance", func(t *testing.T) {
 		cl := created(t)
 		releaseNewDefault(t, cl)
-		updateInstance(t, cl, func(in *corev1alpha1.Instance) {
-			in.Spec.Maintenance = &corev1alpha1.MaintenanceSpec{AutoApproveUpTo: corev1alpha1.MaintenanceRollingRestart}
+		updateInstance(t, cl, func(in *oecorev1.Instance) {
+			in.Spec.Maintenance = &oecorev1.MaintenanceSpec{AutoApproveUpTo: oecorev1.MaintenanceRollingRestart}
 		})
 
 		c := syncAgain(t, cl)
@@ -127,7 +127,7 @@ func TestRolloutGate(t *testing.T) {
 
 	t.Run("applies a user change right away", func(t *testing.T) {
 		cl := created(t)
-		updateInstance(t, cl, func(in *corev1alpha1.Instance) {
+		updateInstance(t, cl, func(in *oecorev1.Instance) {
 			engine := in.Spec.Components[common.ComponentEngine]
 			engine.Replicas = ptr.To[int32](5)
 			in.Spec.Components[common.ComponentEngine] = engine
@@ -142,8 +142,8 @@ func TestRolloutGate(t *testing.T) {
 	t.Run("a change unrelated to the cluster does not release a held one", func(t *testing.T) {
 		cl := created(t)
 		releaseNewDefault(t, cl)
-		updateInstance(t, cl, func(in *corev1alpha1.Instance) {
-			in.Spec.DeletionPolicy = corev1alpha1.InstanceDeletionPolicyOrphan
+		updateInstance(t, cl, func(in *oecorev1.Instance) {
+			in.Spec.DeletionPolicy = oecorev1.InstanceDeletionPolicyOrphan
 		})
 
 		c := syncAgain(t, cl)

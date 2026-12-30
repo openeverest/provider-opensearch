@@ -12,7 +12,7 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
@@ -132,7 +132,7 @@ func rolloutToken(c *controller.Context, spec string) (string, error) {
 // monitoring and the deletion policy are left out: changing them is not a
 // change to the cluster.
 func inputsHash(c *controller.Context, userInputs any) (string, error) {
-	stored := &corev1alpha1.Instance{}
+	stored := &oecorev1.Instance{}
 	if err := c.Get(stored, c.Name()); err != nil {
 		return "", fmt.Errorf("read stored Instance: %w", err)
 	}

@@ -30,7 +30,7 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/definition"
@@ -87,7 +87,7 @@ func adminDN(clusterName string) string { return "CN=admin,OU=" + clusterName }
 
 // instanceTLSParameters returns the TLS parameters of in, with defaults
 // applied and an issuer without a name dropped.
-func instanceTLSParameters(in *corev1alpha1.Instance) (definition.TLSParameters, error) {
+func instanceTLSParameters(in *oecorev1.Instance) (definition.TLSParameters, error) {
 	params := definition.Parameters{}
 	if raw := in.Spec.Parameters; raw != nil && len(raw.Raw) > 0 {
 		if err := json.Unmarshal(raw.Raw, &params); err != nil {
@@ -151,7 +151,7 @@ func clientHost(clusterName, namespace, topology string) string {
 }
 
 // validateTLS checks the TLS parameters of an Instance alone.
-func validateTLS(in, old *corev1alpha1.Instance) field.ErrorList {
+func validateTLS(in, old *oecorev1.Instance) field.ErrorList {
 	t, err := instanceTLSParameters(in)
 	if err != nil {
 		return field.ErrorList{field.Invalid(field.NewPath("spec", "parameters"), "", err.Error())}
@@ -595,7 +595,7 @@ func clientCA(c *controller.Context) ([]byte, error) {
 
 // validateSecurityMatches repeats the creation-only rules for the HTTP
 // certificate and spec.userSecretRef against the running cluster.
-func validateSecurityMatches(existing *opensearchv1.OpenSearchCluster, in *corev1alpha1.Instance) (field.ErrorList, error) {
+func validateSecurityMatches(existing *opensearchv1.OpenSearchCluster, in *oecorev1.Instance) (field.ErrorList, error) {
 	t, err := instanceTLSParameters(in)
 	if err != nil {
 		return nil, err

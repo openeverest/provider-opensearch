@@ -8,7 +8,7 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
@@ -31,7 +31,7 @@ const upgraderComponent = "Upgrader"
 // of a version upgrade or a rolling restart: the new operator would take over
 // a half-done node-by-node operation. A cluster that is not running or not
 // green only warns, since the upgrade itself does not make it worse.
-func (p *Provider) CheckUpgrade(h *controller.HookContext, _ *corev1alpha1.ProviderSpec, instances []corev1alpha1.Instance) []controller.UpgradeIssue {
+func (p *Provider) CheckUpgrade(h *controller.HookContext, _ *oecorev1.ProviderSpec, instances []oecorev1.Instance) []controller.UpgradeIssue {
 	var issues []controller.UpgradeIssue
 	for i := range instances {
 		in := &instances[i]

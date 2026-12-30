@@ -1,7 +1,7 @@
 # An Instance using the optional features: an opensearch.yml fragment, a
 # LoadBalancer restricted to a source range for external access, and
 # Dashboards.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

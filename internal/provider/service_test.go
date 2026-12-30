@@ -12,7 +12,7 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation/field"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -36,7 +36,7 @@ func TestSyncExposedService(t *testing.T) {
 
 	t.Run("ClusterIP: nothing is created", func(t *testing.T) {
 		engine := validEngine()
-		engine.Service = &corev1alpha1.Service{Type: corev1.ServiceTypeClusterIP}
+		engine.Service = &oecorev1.Service{Type: corev1.ServiceTypeClusterIP}
 		c, cl := newTestContext(t, testInstance(engine))
 
 		require.NoError(t, syncExposedService(c, engine, clientPodSelector(testName, common.TopologyStandard, nil)))
@@ -47,10 +47,10 @@ func TestSyncExposedService(t *testing.T) {
 
 	t.Run("LoadBalancer: creates the exposed service", func(t *testing.T) {
 		engine := validEngine()
-		engine.Service = &corev1alpha1.Service{
+		engine.Service = &oecorev1.Service{
 			Type:                     corev1.ServiceTypeLoadBalancer,
 			Annotations:              map[string]string{"example.com/lb": "internal"},
-			LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
+			LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 		}
 		c, cl := newTestContext(t, testInstance(engine))
 
@@ -71,9 +71,9 @@ func TestSyncExposedService(t *testing.T) {
 
 	t.Run("NodePort: no source ranges applied", func(t *testing.T) {
 		engine := validEngine()
-		engine.Service = &corev1alpha1.Service{
+		engine.Service = &oecorev1.Service{
 			Type:                     corev1.ServiceTypeNodePort,
-			LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
+			LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 		}
 		c, cl := newTestContext(t, testInstance(engine))
 
@@ -87,7 +87,7 @@ func TestSyncExposedService(t *testing.T) {
 
 	t.Run("reverting to ClusterIP removes a previously created service", func(t *testing.T) {
 		engine := validEngine()
-		engine.Service = &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer}
+		engine.Service = &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer}
 		c, cl := newTestContext(t, testInstance(engine))
 		require.NoError(t, syncExposedService(c, engine, clientPodSelector(testName, common.TopologyStandard, nil)))
 		_, err := getService(t, cl, exposedServiceName(testName))
@@ -104,41 +104,41 @@ func TestSyncExposedService(t *testing.T) {
 func TestValidateServiceType(t *testing.T) {
 	tests := []struct {
 		name    string
-		svc     *corev1alpha1.Service
+		svc     *oecorev1.Service
 		wantErr bool
 	}{
 		{name: "nil", svc: nil},
-		{name: "empty", svc: &corev1alpha1.Service{}},
-		{name: "ClusterIP", svc: &corev1alpha1.Service{Type: corev1.ServiceTypeClusterIP}},
-		{name: "LoadBalancer", svc: &corev1alpha1.Service{Type: corev1.ServiceTypeLoadBalancer}},
-		{name: "NodePort", svc: &corev1alpha1.Service{Type: corev1.ServiceTypeNodePort}},
+		{name: "empty", svc: &oecorev1.Service{}},
+		{name: "ClusterIP", svc: &oecorev1.Service{Type: corev1.ServiceTypeClusterIP}},
+		{name: "LoadBalancer", svc: &oecorev1.Service{Type: corev1.ServiceTypeLoadBalancer}},
+		{name: "NodePort", svc: &oecorev1.Service{Type: corev1.ServiceTypeNodePort}},
 		{
 			name:    "ExternalName is unsupported",
-			svc:     &corev1alpha1.Service{Type: corev1.ServiceTypeExternalName},
+			svc:     &oecorev1.Service{Type: corev1.ServiceTypeExternalName},
 			wantErr: true,
 		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			errs := validateServiceType(field.NewPath("spec", "components").Key("engine").Child("service", "serviceType"), tt.svc)
+			errs := validateServiceType(field.NewPath("spec", "components").Key("engine").Child("service", "type"), tt.svc)
 
 			if !tt.wantErr {
 				assert.Empty(t, errs)
 				return
 			}
 			require.Len(t, errs, 1)
-			assert.Equal(t, "spec.components[engine].service.serviceType", errs[0].Field)
+			assert.Equal(t, "spec.components[engine].service.type", errs[0].Field)
 		})
 	}
 }
 
 func TestBuildClusterSpecServiceAnnotations(t *testing.T) {
 	engine := validEngine()
-	engine.Service = &corev1alpha1.Service{Annotations: map[string]string{"example.com/scrape": "true"}}
+	engine.Service = &oecorev1.Service{Annotations: map[string]string{"example.com/scrape": "true"}}
 
 	spec := buildClusterSpec(clusterInputs{
 		name: testName, topology: common.TopologyStandard, version: "3.8.0",
-		components: map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
+		components: map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
 	})
 
 	assert.Equal(t, map[string]string{"example.com/scrape": "true"}, spec.General.Annotations)

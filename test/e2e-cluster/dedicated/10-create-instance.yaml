@@ -1,6 +1,6 @@
 # The smallest dedicated cluster: one node per role keeps it within a CI
 # runner. A single cluster manager is accepted with a warning.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

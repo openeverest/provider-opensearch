@@ -20,9 +20,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/api/v2/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/api/v2/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/api/v2/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
@@ -40,8 +40,8 @@ func testScheme(t *testing.T) *runtime.Scheme {
 	t.Helper()
 	scheme := runtime.NewScheme()
 	require.NoError(t, corev1.AddToScheme(scheme))
-	require.NoError(t, corev1alpha1.AddToScheme(scheme))
-	require.NoError(t, backupv1alpha1.AddToScheme(scheme))
+	require.NoError(t, oecorev1.AddToScheme(scheme))
+	require.NoError(t, backupv1.AddToScheme(scheme))
 	require.NoError(t, New().Types()(scheme))
 	// The provider reads and writes cert-manager kinds unstructured, without
 	// registering them. The fake client stores only the metadata of an
@@ -52,27 +52,27 @@ func testScheme(t *testing.T) *runtime.Scheme {
 	return scheme
 }
 
-func testProvider() *corev1alpha1.Provider {
-	return &corev1alpha1.Provider{
+func testProvider() *oecorev1.Provider {
+	return &oecorev1.Provider{
 		ObjectMeta: metav1.ObjectMeta{Name: common.ProviderName},
-		Spec: corev1alpha1.ProviderSpec{
-			ComponentTypes: map[string]corev1alpha1.ComponentType{
+		Spec: oecorev1.ProviderSpec{
+			ComponentTypes: map[string]oecorev1.ComponentType{
 				common.ComponentTypeOpensearch: {
 					DefaultVersion: "3.8.0",
-					Versions: []corev1alpha1.ComponentVersion{
+					Versions: []oecorev1.ComponentVersion{
 						{Version: "3.7.0", Image: "opensearchproject/opensearch:3.7.0"},
 						{Version: "3.8.0", Image: "opensearchproject/opensearch:3.8.0"},
 					},
 				},
 				common.ComponentTypeDashboards: {
 					DefaultVersion: "3.8.0",
-					Versions: []corev1alpha1.ComponentVersion{
+					Versions: []oecorev1.ComponentVersion{
 						{Version: "3.7.0", Image: "opensearchproject/opensearch-dashboards:3.7.0"},
 						{Version: "3.8.0", Image: "opensearchproject/opensearch-dashboards:3.8.0"},
 					},
 				},
 			},
-			Components: map[string]corev1alpha1.Component{
+			Components: map[string]oecorev1.Component{
 				common.ComponentEngine:     {Type: common.ComponentTypeOpensearch},
 				common.ComponentDashboards: {Type: common.ComponentTypeDashboards},
 			},
@@ -80,18 +80,18 @@ func testProvider() *corev1alpha1.Provider {
 	}
 }
 
-func testInstance(engine corev1alpha1.ComponentSpec) *corev1alpha1.Instance {
-	return &corev1alpha1.Instance{
+func testInstance(engine oecorev1.ComponentSpec) *oecorev1.Instance {
+	return &oecorev1.Instance{
 		ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, UID: "uid"},
-		Spec: corev1alpha1.InstanceSpec{
-			ProviderRef: commonv1alpha1.ObjectRef{Name: common.ProviderName},
-			Components:  map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
+		Spec: oecorev1.InstanceSpec{
+			ProviderRef: commonv1.ObjectRef{Name: common.ProviderName},
+			Components:  map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
 		},
 	}
 }
 
-func validEngine() corev1alpha1.ComponentSpec {
-	return corev1alpha1.ComponentSpec{
+func validEngine() oecorev1.ComponentSpec {
+	return oecorev1.ComponentSpec{
 		Replicas: ptr.To[int32](3),
 		Resources: &corev1.ResourceRequirements{
 			Limits: corev1.ResourceList{
@@ -99,7 +99,7 @@ func validEngine() corev1alpha1.ComponentSpec {
 				corev1.ResourceMemory: resource.MustParse("4Gi"),
 			},
 		},
-		Storage: &corev1alpha1.Storage{Size: resource.MustParse("10Gi")},
+		Storage: &oecorev1.Storage{Size: resource.MustParse("10Gi")},
 	}
 }
 
@@ -108,7 +108,7 @@ func validEngine() corev1alpha1.ComponentSpec {
 // object an earlier Sync applied carries it.
 func controlledByTestInstance() []metav1.OwnerReference {
 	return []metav1.OwnerReference{{
-		APIVersion: corev1alpha1.GroupVersion.String(),
+		APIVersion: oecorev1.GroupVersion.String(),
 		Kind:       "Instance",
 		Name:       testName,
 		UID:        "uid",
@@ -116,7 +116,7 @@ func controlledByTestInstance() []metav1.OwnerReference {
 	}}
 }
 
-func newTestContext(t *testing.T, in *corev1alpha1.Instance, objs ...client.Object) (*controller.Context, client.Client) {
+func newTestContext(t *testing.T, in *oecorev1.Instance, objs ...client.Object) (*controller.Context, client.Client) {
 	t.Helper()
 	objs = append(objs, in, testProvider())
 	cl := fake.NewClientBuilder().
@@ -124,14 +124,14 @@ func newTestContext(t *testing.T, in *corev1alpha1.Instance, objs ...client.Obje
 		WithObjects(objs...).
 		WithStatusSubresource(&opensearchv1.OpenSearchCluster{}).
 		// The runtime registers these indexes on the manager's cache.
-		WithIndex(&backupv1alpha1.Backup{}, controller.IndexBackupInstanceName, func(obj client.Object) []string {
-			if ref := obj.(*backupv1alpha1.Backup).Spec.Origin.InstanceRef; ref != nil {
+		WithIndex(&backupv1.Backup{}, controller.IndexBackupInstanceName, func(obj client.Object) []string {
+			if ref := obj.(*backupv1.Backup).Spec.Origin.InstanceRef; ref != nil {
 				return []string{ref.Name}
 			}
 			return nil
 		}).
-		WithIndex(&backupv1alpha1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
-			return []string{obj.(*backupv1alpha1.Restore).Spec.InstanceRef.Name}
+		WithIndex(&backupv1.Restore{}, controller.IndexRestoreInstanceName, func(obj client.Object) []string {
+			return []string{obj.(*backupv1.Restore).Spec.InstanceRef.Name}
 		}).
 		Build()
 	return controller.NewContext(context.Background(), cl, in, common.ProviderName), cl
@@ -143,7 +143,7 @@ func TestBuildClusterSpec(t *testing.T) {
 
 	spec := buildClusterSpec(clusterInputs{
 		name: testName, namespace: testNamespace, topology: common.TopologyStandard,
-		components: map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: engine},
+		components: map[string]oecorev1.ComponentSpec{common.ComponentEngine: engine},
 		version:    "3.8.0", image: "opensearchproject/opensearch:3.8.0",
 	})
 
@@ -195,7 +195,7 @@ func TestBuildNodePoolAdditionalConfig(t *testing.T) {
 func TestBuildNodePoolSchedulingPolicy(t *testing.T) {
 	affinity := &corev1.Affinity{NodeAffinity: &corev1.NodeAffinity{}}
 	engine := validEngine()
-	engine.SchedulingPolicy = &commonv1alpha1.SchedulingPolicy{
+	engine.SchedulingPolicy = &commonv1.SchedulingPolicy{
 		Affinity:     affinity,
 		NodeSelector: map[string]string{"disk": "ssd"},
 		Tolerations:  []corev1.Toleration{{Key: "dedicated", Operator: corev1.TolerationOpExists}},
@@ -278,11 +278,11 @@ func TestSync(t *testing.T) {
 
 	t.Run("dropping dashboards disables the block it applied", func(t *testing.T) {
 		withDashboards := testInstance(validEngine())
-		withDashboards.Spec.Components[common.ComponentDashboards] = corev1alpha1.ComponentSpec{Replicas: ptr.To[int32](1), Resources: validEngine().Resources}
+		withDashboards.Spec.Components[common.ComponentDashboards] = oecorev1.ComponentSpec{Replicas: ptr.To[int32](1), Resources: validEngine().Resources}
 		c, cl := newTestContext(t, withDashboards, runningCluster())
 		require.NoError(t, New().Sync(c))
 
-		without := &corev1alpha1.Instance{}
+		without := &oecorev1.Instance{}
 		require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(withDashboards), without))
 		delete(without.Spec.Components, common.ComponentDashboards)
 		require.NoError(t, cl.Update(context.Background(), without))
@@ -363,7 +363,7 @@ func TestSync(t *testing.T) {
 
 	t.Run("dashboards requested: enabled and wired", func(t *testing.T) {
 		in := testInstance(validEngine())
-		in.Spec.Components[common.ComponentDashboards] = corev1alpha1.ComponentSpec{Version: "3.7.0"}
+		in.Spec.Components[common.ComponentDashboards] = oecorev1.ComponentSpec{Version: "3.7.0"}
 		c, cl := newTestContext(t, in, runningCluster())
 
 		require.NoError(t, New().Sync(c))
@@ -380,7 +380,7 @@ func TestSync(t *testing.T) {
 
 	t.Run("dashboards requested: waits for the cluster to be initialized", func(t *testing.T) {
 		in := testInstance(validEngine())
-		in.Spec.Components[common.ComponentDashboards] = corev1alpha1.ComponentSpec{}
+		in.Spec.Components[common.ComponentDashboards] = oecorev1.ComponentSpec{}
 		c, cl := newTestContext(t, in)
 		key := client.ObjectKey{Namespace: testNamespace, Name: testName}
 
@@ -399,9 +399,9 @@ func TestSync(t *testing.T) {
 
 	t.Run("data source: reconciles without erroring when the source is not ready yet", func(t *testing.T) {
 		in := testInstance(validEngine())
-		in.Spec.DataSource = &backupv1alpha1.DataSource{
-			Type:   backupv1alpha1.DataSourceTypeBackup,
-			Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "ghost"}},
+		in.Spec.DataSource = &backupv1.DataSource{
+			Type:   backupv1.DataSourceTypeBackup,
+			Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "ghost"}},
 		}
 		c, _ := newTestContext(t, in)
 
@@ -417,7 +417,7 @@ func TestSync(t *testing.T) {
 
 func TestBuildDashboardsConfig(t *testing.T) {
 	t.Run("defaults", func(t *testing.T) {
-		cfg := buildDashboardsConfig(corev1alpha1.ComponentSpec{}, "3.8.0", "opensearchproject/opensearch-dashboards:3.8.0")
+		cfg := buildDashboardsConfig(oecorev1.ComponentSpec{}, "3.8.0", "opensearchproject/opensearch-dashboards:3.8.0")
 
 		assert.True(t, cfg.Enable)
 		assert.Equal(t, defaultDashboardsReplicas, cfg.Replicas)
@@ -428,7 +428,7 @@ func TestBuildDashboardsConfig(t *testing.T) {
 	})
 
 	t.Run("replicas override", func(t *testing.T) {
-		dashboards := corev1alpha1.ComponentSpec{Replicas: ptr.To[int32](2)}
+		dashboards := oecorev1.ComponentSpec{Replicas: ptr.To[int32](2)}
 
 		cfg := buildDashboardsConfig(dashboards, "3.8.0", "")
 
@@ -436,11 +436,11 @@ func TestBuildDashboardsConfig(t *testing.T) {
 	})
 
 	t.Run("service exposure", func(t *testing.T) {
-		dashboards := corev1alpha1.ComponentSpec{
-			Service: &corev1alpha1.Service{
+		dashboards := oecorev1.ComponentSpec{
+			Service: &oecorev1.Service{
 				Type:                     corev1.ServiceTypeLoadBalancer,
 				Annotations:              map[string]string{"example.com/lb": "internal"},
-				LoadBalancerSourceRanges: corev1alpha1.SourceRanges{"10.0.0.0/8"},
+				LoadBalancerSourceRanges: oecorev1.SourceRanges{"10.0.0.0/8"},
 			},
 		}
 
@@ -484,15 +484,15 @@ func TestCleanup(t *testing.T) {
 	})
 }
 
-func dedicatedComponents(withCoordinator bool) map[string]corev1alpha1.ComponentSpec {
+func dedicatedComponents(withCoordinator bool) map[string]oecorev1.ComponentSpec {
 	manager := validEngine()
-	manager.Storage = &corev1alpha1.Storage{Size: resource.MustParse("5Gi"), StorageClass: ptr.To("fast")}
-	components := map[string]corev1alpha1.ComponentSpec{
+	manager.Storage = &oecorev1.Storage{Size: resource.MustParse("5Gi"), StorageClass: ptr.To("fast")}
+	components := map[string]oecorev1.ComponentSpec{
 		common.ComponentEngine:         validEngine(),
 		common.ComponentClusterManager: manager,
 	}
 	if withCoordinator {
-		components[common.ComponentCoordinator] = corev1alpha1.ComponentSpec{Replicas: ptr.To[int32](4)}
+		components[common.ComponentCoordinator] = oecorev1.ComponentSpec{Replicas: ptr.To[int32](4)}
 	}
 	return components
 }

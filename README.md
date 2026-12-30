@@ -190,7 +190,7 @@ kubectl get providers.core.openeverest.io opensearch
 Create an instance:
 
 ```yaml
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: my-instance
@@ -378,7 +378,7 @@ Worth knowing:
     ca:
       secretName: company-ca   # tls.crt and tls.key of the CA, in cert-manager's namespace
   ---
-  apiVersion: core.openeverest.io/v1alpha1
+  apiVersion: core.openeverest.io/v1
   kind: Instance
   metadata:
     name: search

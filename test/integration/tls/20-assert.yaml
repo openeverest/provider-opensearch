@@ -1,6 +1,6 @@
 # The connection details carry the custom password and the CA the HTTP
 # certificate is verified with.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: tls-secret
@@ -20,7 +20,7 @@ data:
   (base64_decode(password)): custom-Passw0rd
   "ca.crt": ($userCA)
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: tls-issuer
