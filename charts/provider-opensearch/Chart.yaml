@@ -2,8 +2,8 @@ apiVersion: v2
 name: provider-opensearch
 description: A Helm chart for deploying the OpenEverest provider-opensearch provider
 type: application
-version: 0.3.0
-appVersion: "0.3.0"
+version: 0.4.0
+appVersion: "0.4.0"
 keywords:
   - openeverest
   - provider
