@@ -12,9 +12,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // withTestOpenSearchClient points newOpenSearchClientFunc at a client wired
@@ -28,13 +28,13 @@ func withTestOpenSearchClient(t *testing.T, handler http.HandlerFunc) *httptest.
 	return server
 }
 
-func testBackup(storageName string, deletionPolicy backupv1alpha1.BackupDeletionPolicy) *backupv1alpha1.Backup {
-	return &backupv1alpha1.Backup{
+func testBackup(storageName string, deletionPolicy backupv1.BackupDeletionPolicy) *backupv1.Backup {
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-backup", Namespace: testNamespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin:         backupv1alpha1.BackupOrigin{Type: backupv1alpha1.BackupOriginTypeInstance},
-			ClassRef:       commonv1alpha1.ObjectRef{Name: "opensearch-snapshot"},
-			StorageRef:     commonv1alpha1.ObjectRef{Name: "my-storage"},
+		Spec: backupv1.BackupSpec{
+			Origin:         backupv1.BackupOrigin{Type: backupv1.BackupOriginTypeInstance},
+			ClassRef:       commonv1.ObjectRef{Name: "opensearch-snapshot"},
+			StorageRef:     commonv1.ObjectRef{Name: "my-storage"},
 			DeletionPolicy: deletionPolicy,
 		},
 	}
@@ -55,10 +55,10 @@ func TestSyncBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()))
 
-		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStatePending, got.State)
+		assert.Equal(t, backupv1.BackupStatePending, got.State)
 	})
 
 	t.Run("snapshot does not exist yet: starts it and reports running", func(t *testing.T) {
@@ -74,11 +74,11 @@ func TestSyncBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
 		assert.True(t, putCalled)
-		assert.Equal(t, backupv1alpha1.BackupStateRunning, got.State)
+		assert.Equal(t, backupv1.BackupStateRunning, got.State)
 		assert.NotNil(t, got.StartedAt)
 	})
 
@@ -88,10 +88,10 @@ func TestSyncBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateRunning, got.State)
+		assert.Equal(t, backupv1.BackupStateRunning, got.State)
 		require.NotNil(t, got.StartedAt)
 	})
 
@@ -106,13 +106,13 @@ func TestSyncBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateSucceeded, got.State)
+		assert.Equal(t, backupv1.BackupStateSucceeded, got.State)
 		require.NotNil(t, got.CompletedAt)
 		require.NotNil(t, got.Size)
-		assert.Equal(t, "999", *got.Size)
+		assert.Equal(t, int64(999), got.Size.Value())
 	})
 
 	t.Run("snapshot failed", func(t *testing.T) {
@@ -121,10 +121,10 @@ func TestSyncBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		got, err := New().SyncBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.BackupStateFailed, got.State)
+		assert.Equal(t, backupv1.BackupStateFailed, got.State)
 		assert.Contains(t, got.Message, "FAILED")
 	})
 
@@ -134,14 +134,14 @@ func TestSyncBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		_, err := New().SyncBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		_, err := New().SyncBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		assert.Error(t, err)
 	})
 }
 
 // startedBackup is a Backup whose snapshot was started.
-func startedBackup(policy backupv1alpha1.BackupDeletionPolicy) *backupv1alpha1.Backup {
+func startedBackup(policy backupv1.BackupDeletionPolicy) *backupv1.Backup {
 	b := testBackup("my-storage", policy)
 	b.Status.StartedAt = ptr.To(metav1.Now())
 	return b
@@ -154,7 +154,7 @@ func TestCleanupBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		done, err := New().CleanupBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyDelete))
+		done, err := New().CleanupBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
 		assert.True(t, done)
@@ -168,7 +168,7 @@ func TestCleanupBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		done, err := New().CleanupBackup(c, startedBackup(backupv1alpha1.BackupDeletionPolicyDelete))
+		done, err := New().CleanupBackup(c, startedBackup(backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
 		assert.True(t, done)
@@ -182,7 +182,7 @@ func TestCleanupBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()))
 
-		done, err := New().CleanupBackup(c, startedBackup(backupv1alpha1.BackupDeletionPolicyDelete))
+		done, err := New().CleanupBackup(c, startedBackup(backupv1.BackupDeletionPolicyDelete))
 
 		require.NoError(t, err)
 		assert.True(t, done)
@@ -195,7 +195,7 @@ func TestCleanupBackup(t *testing.T) {
 		})
 		c, _ := newTestContext(t, testInstance(validEngine()), runningCluster())
 
-		done, err := New().CleanupBackup(c, testBackup("my-storage", backupv1alpha1.BackupDeletionPolicyRetain))
+		done, err := New().CleanupBackup(c, testBackup("my-storage", backupv1.BackupDeletionPolicyRetain))
 
 		require.NoError(t, err)
 		assert.True(t, done)

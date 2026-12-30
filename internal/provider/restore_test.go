@@ -12,18 +12,18 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/utils/ptr"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
 )
 
-func testRestore(backupName string) *backupv1alpha1.Restore {
-	return &backupv1alpha1.Restore{
+func testRestore(backupName string) *backupv1.Restore {
+	return &backupv1.Restore{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-restore", Namespace: testNamespace},
-		Spec: backupv1alpha1.RestoreSpec{
-			InstanceRef: commonv1alpha1.ObjectRef{Name: testName},
-			DataSource: backupv1alpha1.DataSource{
-				Type:   backupv1alpha1.DataSourceTypeBackup,
-				Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: backupName}},
+		Spec: backupv1.RestoreSpec{
+			InstanceRef: commonv1.ObjectRef{Name: testName},
+			DataSource: backupv1.DataSource{
+				Type:   backupv1.DataSourceTypeBackup,
+				Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: backupName}},
 			},
 		},
 	}
@@ -33,14 +33,14 @@ func testRestore(backupName string) *backupv1alpha1.Restore {
 // sourceBackupPath is where sourceBackup's storage entry wrote it.
 const sourceBackupPath = "team-a/backups/" + testNamespace + "/source/source-uid/my-storage"
 
-func sourceBackup(origin string) *backupv1alpha1.Backup {
-	return &backupv1alpha1.Backup{
+func sourceBackup(origin string) *backupv1.Backup {
+	return &backupv1.Backup{
 		ObjectMeta: metav1.ObjectMeta{Name: "my-backup", Namespace: testNamespace},
-		Spec: backupv1alpha1.BackupSpec{
-			Origin:     backupv1alpha1.BackupOrigin{Type: backupv1alpha1.BackupOriginTypeInstance, InstanceRef: &commonv1alpha1.ObjectRef{Name: origin}},
-			StorageRef: commonv1alpha1.ObjectRef{Name: "my-storage"},
+		Spec: backupv1.BackupSpec{
+			Origin:     backupv1.BackupOrigin{Type: backupv1.BackupOriginTypeInstance, InstanceRef: &commonv1.ObjectRef{Name: origin}},
+			StorageRef: commonv1.ObjectRef{Name: "my-storage"},
 		},
-		Status: backupv1alpha1.BackupStatus{Path: sourceBackupPath},
+		Status: backupv1.BackupStatus{Path: sourceBackupPath},
 	}
 }
 
@@ -74,12 +74,12 @@ func TestSyncRestore(t *testing.T) {
 	t.Run("rejects point-in-time data source", func(t *testing.T) {
 		c, _ := newTestContext(t, testInstance(validEngine()))
 		restore := testRestore("my-backup")
-		restore.Spec.DataSource = backupv1alpha1.DataSource{Type: backupv1alpha1.DataSourceTypePointInTime}
+		restore.Spec.DataSource = backupv1.DataSource{Type: backupv1.DataSourceTypePointInTime}
 
 		got, err := New().SyncRestore(c, restore)
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, got.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, got.State)
 		assert.Contains(t, got.Message, "point-in-time")
 	})
 
@@ -89,7 +89,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStatePending, got.State)
+		assert.Equal(t, backupv1.RestoreStatePending, got.State)
 	})
 
 	t.Run("cluster not running yet", func(t *testing.T) {
@@ -101,7 +101,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStatePending, got.State)
+		assert.Equal(t, backupv1.RestoreStatePending, got.State)
 	})
 
 	t.Run("source snapshot missing from repository", func(t *testing.T) {
@@ -113,7 +113,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, got.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, got.State)
 	})
 
 	t.Run("source snapshot not finished yet", func(t *testing.T) {
@@ -124,7 +124,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStatePending, got.State)
+		assert.Equal(t, backupv1.RestoreStatePending, got.State)
 	})
 
 	t.Run("first sync closes and restores user indices only", func(t *testing.T) {
@@ -135,7 +135,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateRunning, got.State)
+		assert.Equal(t, backupv1.RestoreStateRunning, got.State)
 		require.NotNil(t, got.StartedAt)
 		assert.Contains(t, api.calls, "POST /books/_close")
 		assert.Contains(t, api.calls, "POST /_snapshot/my-storage/my-backup/_restore")
@@ -170,7 +170,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, restore)
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateRunning, got.State)
+		assert.Equal(t, backupv1.RestoreStateRunning, got.State)
 		assert.NotContains(t, api.calls, "POST /_snapshot/my-storage/my-backup/_restore", "must not restore twice")
 	})
 
@@ -187,7 +187,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, restore)
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateSucceeded, got.State)
+		assert.Equal(t, backupv1.RestoreStateSucceeded, got.State)
 		require.NotNil(t, got.CompletedAt)
 	})
 
@@ -200,7 +200,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateRunning, got.State)
+		assert.Equal(t, backupv1.RestoreStateRunning, got.State)
 		assert.Contains(t, api.calls, "PUT /_snapshot/my-storage-from-source")
 		settings := api.registered["settings"].(map[string]any)
 		// The path the source Backup recorded, which outlives the source Instance.
@@ -220,7 +220,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStatePending, got.State)
+		assert.Equal(t, backupv1.RestoreStatePending, got.State)
 	})
 
 	t.Run("backup of another Instance needs its storage on this Instance", func(t *testing.T) {
@@ -232,7 +232,7 @@ func TestSyncRestore(t *testing.T) {
 		got, err := New().SyncRestore(c, testRestore("my-backup"))
 
 		require.NoError(t, err)
-		assert.Equal(t, backupv1alpha1.RestoreStateFailed, got.State)
+		assert.Equal(t, backupv1.RestoreStateFailed, got.State)
 		assert.Contains(t, got.Message, "spec.backup.storages")
 	})
 }

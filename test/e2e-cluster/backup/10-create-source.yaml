@@ -1,6 +1,6 @@
 # The source Instance: backups to SeaweedFS, plus a schedule that runs every
 # minute so a scheduled snapshot shows up within the test.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: source
@@ -28,5 +28,5 @@ spec:
             enabled: true
             cron: "* * * * *"
             retention:
-              type: count
+              type: Count
               count: 2

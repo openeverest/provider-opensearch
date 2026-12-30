@@ -12,9 +12,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // Compile-time interface check.
@@ -111,7 +111,7 @@ func syncMonitoringUser(c *controller.Context, enabled, initialized bool) error 
 	existing := &corev1.Secret{}
 	password := ""
 	if err := c.Get(existing, name); err == nil {
-		password = string(existing.Data[corev1alpha1.CredentialSecretKeyPassword])
+		password = string(existing.Data[oecorev1.CredentialSecretKeyPassword])
 	} else if !apierrors.IsNotFound(err) {
 		return fmt.Errorf("get monitoring credentials: %w", err)
 	}
@@ -124,8 +124,8 @@ func syncMonitoringUser(c *controller.Context, enabled, initialized bool) error 
 	}
 	secret.Type = corev1.SecretTypeOpaque
 	secret.Data = map[string][]byte{
-		corev1alpha1.CredentialSecretKeyUsername: []byte(name),
-		corev1alpha1.CredentialSecretKeyPassword: []byte(password),
+		oecorev1.CredentialSecretKeyUsername: []byte(name),
+		oecorev1.CredentialSecretKeyPassword: []byte(password),
 	}
 	if err := c.Apply(secret); err != nil {
 		return fmt.Errorf("apply monitoring credentials: %w", err)
@@ -139,7 +139,7 @@ func syncMonitoringUser(c *controller.Context, enabled, initialized bool) error 
 		OpensearchRef: cluster,
 		PasswordFrom: corev1.SecretKeySelector{
 			LocalObjectReference: corev1.LocalObjectReference{Name: name},
-			Key:                  corev1alpha1.CredentialSecretKeyPassword,
+			Key:                  oecorev1.CredentialSecretKeyPassword,
 		},
 	}
 	if err := c.Apply(user); err != nil {
@@ -169,7 +169,7 @@ func syncMonitoringUser(c *controller.Context, enabled, initialized bool) error 
 // reports the statistics of the node it runs on. The endpoint is HTTPS,
 // verified with the CA of the HTTP certificate, and authenticates with the
 // monitoring user.
-func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.MonitoringSources, error) {
+func (p *Provider) MonitoringSources(c *controller.Context) (*oecorev1.MonitoringSources, error) {
 	cluster := &opensearchv1.OpenSearchCluster{}
 	if err := c.Get(cluster, c.Name()); err != nil {
 		if apierrors.IsNotFound(err) {
@@ -201,10 +201,10 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 		serverName = *sec.Tls.Http.CustomFQDN
 	}
 
-	sources := &corev1alpha1.MonitoringSources{
-		Credentials: []corev1alpha1.MonitoringCredential{{
+	sources := &oecorev1.MonitoringSources{
+		Credentials: []oecorev1.MonitoringCredential{{
 			Profile:   metricsProfile,
-			SecretRef: commonv1alpha1.SecretRef{Name: monitoringUserName(c.Name())},
+			SecretRef: commonv1.SecretRef{Name: monitoringUserName(c.Name())},
 		}},
 	}
 	in := c.Instance()
@@ -212,7 +212,7 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 		if _, ok := in.Spec.Components[def.component]; !ok {
 			continue
 		}
-		sources.Metrics = append(sources.Metrics, corev1alpha1.MetricsEndpoint{
+		sources.Metrics = append(sources.Metrics, oecorev1.MetricsEndpoint{
 			Component: def.component,
 			PodSelector: map[string]string{
 				controller.InstanceLabel: c.Name(),
@@ -221,11 +221,11 @@ func (p *Provider) MonitoringSources(c *controller.Context) (*corev1alpha1.Monit
 			Port:   intstr.FromString(httpPortName),
 			Path:   metricsPath,
 			Scheme: "https",
-			TLS: &corev1alpha1.MetricsEndpointTLS{
-				TLSConfig:  commonv1alpha1.TLSConfig{CA: &commonv1alpha1.CABundleSource{SecretKeyRef: ca}},
+			TLS: &oecorev1.MetricsEndpointTLS{
+				TLSConfig:  commonv1.TLSConfig{CA: &commonv1.CABundleSource{SecretKeyRef: ca}},
 				ServerName: serverName,
 			},
-			Auth: &corev1alpha1.MetricsEndpointAuth{CredentialProfile: metricsProfile},
+			Auth: &oecorev1.MetricsEndpointAuth{CredentialProfile: metricsProfile},
 		})
 	}
 	return sources, nil
@@ -247,7 +247,7 @@ func exporterServing(cluster *opensearchv1.OpenSearchCluster) bool {
 }
 
 // httpCASecretRef references the CA that verifies the HTTP certificate.
-func httpCASecretRef(c *controller.Context) (*commonv1alpha1.SecretKeyRef, error) {
+func httpCASecretRef(c *controller.Context) (*commonv1.SecretKeyRef, error) {
 	t, err := instanceTLSParameters(c.Instance())
 	if err != nil {
 		return nil, err
@@ -256,5 +256,5 @@ func httpCASecretRef(c *controller.Context) (*commonv1alpha1.SecretKeyRef, error
 	if customCertificate(t) {
 		name = httpCertificateSecretName(c.Name(), t)
 	}
-	return &commonv1alpha1.SecretKeyRef{Name: name, Key: caKey}, nil
+	return &commonv1.SecretKeyRef{Name: name, Key: caKey}, nil
 }

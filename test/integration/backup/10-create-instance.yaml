@@ -8,7 +8,7 @@ stringData:
   AWS_ACCESS_KEY_ID: access
   AWS_SECRET_ACCESS_KEY: secret
 ---
-apiVersion: backup.openeverest.io/v1alpha1
+apiVersion: backup.openeverest.io/v1
 kind: BackupStorage
 metadata:
   name: s3
@@ -28,7 +28,7 @@ spec:
     credentialsSecretRef:
       name: s3-credentials
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance
@@ -56,11 +56,11 @@ spec:
             enabled: true
             cron: "0 2 * * *"
             retention:
-              type: count
+              type: Count
               count: 7
           - name: monthly
             enabled: true
             cron: "0 3 1 * *"
             retention:
-              type: time
+              type: Time
               duration: 2m

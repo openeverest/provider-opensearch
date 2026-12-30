@@ -17,8 +17,8 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller/validationtest"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller/validationtest"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -50,8 +50,11 @@ func TestValidate(t *testing.T) {
 		{fixture: "cpu-too-small.yaml", want: []string{"spec.components[engine].resources.requests.cpu"}},
 		{fixture: "memory-too-small.yaml", want: []string{"spec.components[engine].resources.requests.memory"}},
 		{fixture: "forbidden-configuration.yaml", want: []string{"spec.components[engine].parameters.configuration"}},
-		{fixture: "external-name-service.yaml", want: []string{"spec.components[engine].service.serviceType"}},
-		{fixture: "dashboards-version-mismatch.yaml", want: []string{"spec.components[dashboards].version"}},
+		{fixture: "external-name-service.yaml", want: []string{"spec.components[engine].service.type"}},
+		// An Instance without spec.topology.type runs the default topology,
+		// standard, whose supportedFields leave out a component version pin,
+		// so admission refuses the pin before the provider compares versions.
+		{fixture: "dashboards-version-mismatch.yaml", want: []string{"spec.components[engine].version"}},
 		{fixture: "unknown-component.yaml", want: []string{"spec.components[monitoring]"}},
 		{fixture: "invalid-schedule-name.yaml", want: []string{"spec.backup.storages[0].schedules[0].name"}},
 		{fixture: "standard-explicit.yaml"},
@@ -112,7 +115,7 @@ func TestValidate(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
 			in := validationtest.Load(t, "testdata/validate/"+tt.fixture)
-			var old *corev1alpha1.Instance
+			var old *oecorev1.Instance
 			if tt.old != "" {
 				old = validationtest.Load(t, "testdata/validate/"+tt.old)
 			}
@@ -167,7 +170,7 @@ func TestValidateVersionChange(t *testing.T) {
 
 func existingCluster(runningVersion string, storageClass *string) *opensearchv1.OpenSearchCluster {
 	return &opensearchv1.OpenSearchCluster{
-		ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace},
+		ObjectMeta: metav1.ObjectMeta{Name: testName, Namespace: testNamespace, OwnerReferences: controlledByTestInstance()},
 		Spec: opensearchv1.ClusterSpec{NodePools: []opensearchv1.NodePool{{
 			Component: nodePoolName,
 			DiskSize:  resource.MustParse("10Gi"),
@@ -303,14 +306,14 @@ func TestValidateReferencesDedicated(t *testing.T) {
 		}
 		return cluster
 	}
-	manager := func(size string) corev1alpha1.ComponentSpec {
-		return corev1alpha1.ComponentSpec{Storage: &corev1alpha1.Storage{Size: resource.MustParse(size)}}
+	manager := func(size string) oecorev1.ComponentSpec {
+		return oecorev1.ComponentSpec{Storage: &oecorev1.Storage{Size: resource.MustParse(size)}}
 	}
 
 	tests := []struct {
 		name     string
 		topology string
-		manager  *corev1alpha1.ComponentSpec
+		manager  *oecorev1.ComponentSpec
 		existing *opensearchv1.OpenSearchCluster
 		want     []string
 	}{
@@ -332,7 +335,7 @@ func TestValidateReferencesDedicated(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			in := testInstance(validEngine())
 			if tt.topology != "" {
-				in.Spec.Topology = &corev1alpha1.TopologySpec{Type: tt.topology}
+				in.Spec.Topology = &oecorev1.TopologySpec{Type: tt.topology}
 			}
 			if tt.manager != nil {
 				in.Spec.Components[common.ComponentClusterManager] = *tt.manager

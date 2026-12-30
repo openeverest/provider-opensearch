@@ -9,7 +9,7 @@ import (
 
 	"sigs.k8s.io/yaml"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 
 	"github.com/openeverest/provider-opensearch/definition/components"
 )
@@ -35,7 +35,7 @@ var ownedConfigKeys = []string{
 
 // engineConfiguration returns the engine's Configuration parameter, an
 // opensearch.yml fragment, or "" when it is not set.
-func engineConfiguration(engine corev1alpha1.ComponentSpec) (string, error) {
+func engineConfiguration(engine oecorev1.ComponentSpec) (string, error) {
 	if engine.Parameters == nil || len(engine.Parameters.Raw) == 0 {
 		return "", nil
 	}
@@ -49,7 +49,7 @@ func engineConfiguration(engine corev1alpha1.ComponentSpec) (string, error) {
 // resolveAdditionalConfig parses the engine's Configuration parameter into
 // the flat dotted-key map the operator's nodePools[].additionalConfig expects.
 // Returns nil if no configuration is set.
-func resolveAdditionalConfig(engine corev1alpha1.ComponentSpec) (map[string]string, error) {
+func resolveAdditionalConfig(engine oecorev1.ComponentSpec) (map[string]string, error) {
 	configuration, err := engineConfiguration(engine)
 	if err != nil || configuration == "" {
 		return nil, err

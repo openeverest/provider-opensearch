@@ -1,4 +1,4 @@
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: wrong-name
@@ -8,7 +8,7 @@ status:
     - reason: InvalidReference
       (contains(message, join('', ['is not valid for wrong-name.', $namespace, '.svc']))): true
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: pkcs1-key
@@ -18,7 +18,7 @@ status:
     - reason: InvalidReference
       (contains(message, 'PKCS#8')): true
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: missing-cert
@@ -28,7 +28,7 @@ status:
     - reason: InvalidReference
       (contains(message, 'missing-cert-cert')): true
 ---
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: missing-issuer

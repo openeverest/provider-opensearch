@@ -1,5 +1,5 @@
 # Instance with every field the standard topology supports.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: opensearch-example

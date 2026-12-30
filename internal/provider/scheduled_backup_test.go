@@ -13,15 +13,15 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
 )
 
-func instanceWithSchedule(storageName string, sched corev1alpha1.InstanceBackupSchedule) *corev1alpha1.Instance {
-	return instanceWithBackup(corev1alpha1.InstanceBackupStorage{
-		StorageRef: commonv1alpha1.ObjectRef{Name: storageName},
-		Schedules:  []corev1alpha1.InstanceBackupSchedule{sched},
+func instanceWithSchedule(storageName string, sched oecorev1.InstanceBackupSchedule) *oecorev1.Instance {
+	return instanceWithBackup(oecorev1.InstanceBackupStorage{
+		StorageRef: commonv1.ObjectRef{Name: storageName},
+		Schedules:  []oecorev1.InstanceBackupSchedule{sched},
 	})
 }
 
@@ -37,7 +37,7 @@ func TestSyncScheduledBackups(t *testing.T) {
 	})
 
 	t.Run("enabled schedule creates a policy", func(t *testing.T) {
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: true, Cron: "0 2 * * *",
 		})
 		c, cl := newTestContext(t, in)
@@ -57,7 +57,7 @@ func TestSyncScheduledBackups(t *testing.T) {
 	})
 
 	t.Run("disabled schedule creates nothing", func(t *testing.T) {
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: false, Cron: "0 2 * * *",
 		})
 		c, cl := newTestContext(t, in)
@@ -70,9 +70,9 @@ func TestSyncScheduledBackups(t *testing.T) {
 	})
 
 	t.Run("count retention sets maxCount", func(t *testing.T) {
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: true, Cron: "0 2 * * *",
-			Retention: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeCount, Count: ptr.To(int32(7))},
+			Retention: &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeCount, Count: ptr.To(int32(7))},
 		})
 		c, cl := newTestContext(t, in)
 
@@ -90,9 +90,9 @@ func TestSyncScheduledBackups(t *testing.T) {
 	})
 
 	t.Run("time retention sets maxAge in days", func(t *testing.T) {
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: true, Cron: "0 2 * * *",
-			Retention: &corev1alpha1.BackupScheduleRetention{Type: corev1alpha1.BackupScheduleRetentionTypeTime, Duration: "2w"},
+			Retention: &oecorev1.BackupScheduleRetention{Type: oecorev1.BackupScheduleRetentionTypeTime, Duration: "2w"},
 		})
 		c, cl := newTestContext(t, in)
 
@@ -137,24 +137,24 @@ func TestMirrorScheduledBackups(t *testing.T) {
 				{"snapshot":"unrelated-snap","state":"SUCCESS"}
 			]}`))
 		})
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: true, Cron: "0 2 * * *",
 		})
 		c, cl := newTestContext(t, in)
 
 		require.NoError(t, mirrorScheduledBackups(c))
 
-		got := &backupv1alpha1.Backup{}
+		got := &backupv1.Backup{}
 		require.NoError(t, cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "my-search-daily-20261103-020000-abcd1234"}, got))
 		assert.Equal(t, "daily", got.Spec.ScheduleName)
 		assert.Equal(t, "my-storage", got.Spec.StorageRef.Name)
 		assert.Equal(t, backupClassName, got.Spec.ClassRef.Name)
 		assert.Equal(t, testName, got.Spec.Origin.InstanceRef.Name)
 
-		err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "my-search-daily-20261104-020000-efgh5678"}, &backupv1alpha1.Backup{})
+		err := cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "my-search-daily-20261104-020000-efgh5678"}, &backupv1.Backup{})
 		assert.True(t, client.IgnoreNotFound(err) == nil && err != nil, "in-progress snapshot must not be mirrored yet")
 
-		err = cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "unrelated-snap"}, &backupv1alpha1.Backup{})
+		err = cl.Get(context.Background(), client.ObjectKey{Namespace: testNamespace, Name: "unrelated-snap"}, &backupv1.Backup{})
 		assert.True(t, client.IgnoreNotFound(err) == nil && err != nil, "snapshot from another schedule/policy must not be mirrored")
 	})
 
@@ -162,7 +162,7 @@ func TestMirrorScheduledBackups(t *testing.T) {
 		withTestOpenSearchClient(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"snapshots":[{"snapshot":"my-search-daily-20261103-020000-abcd1234","state":"SUCCESS"}]}`))
 		})
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: true, Cron: "0 2 * * *",
 		})
 		c, _ := newTestContext(t, in)
@@ -175,18 +175,18 @@ func TestMirrorScheduledBackups(t *testing.T) {
 		withTestOpenSearchClient(t, func(w http.ResponseWriter, r *http.Request) {
 			_, _ = w.Write([]byte(`{"snapshots":[{"snapshot":"my-search-daily-20261104-020000-efgh5678","state":"SUCCESS"}]}`))
 		})
-		in := instanceWithSchedule("my-storage", corev1alpha1.InstanceBackupSchedule{
+		in := instanceWithSchedule("my-storage", oecorev1.InstanceBackupSchedule{
 			Name: "daily", Enabled: true, Cron: "0 2 * * *",
 		})
-		mirrored := func(name, schedule string) *backupv1alpha1.Backup {
-			return &backupv1alpha1.Backup{
+		mirrored := func(name, schedule string) *backupv1.Backup {
+			return &backupv1.Backup{
 				ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace},
-				Spec: backupv1alpha1.BackupSpec{
-					Origin:       backupv1alpha1.BackupOrigin{Type: backupv1alpha1.BackupOriginTypeInstance, InstanceRef: &commonv1alpha1.ObjectRef{Name: testName}},
-					StorageRef:   commonv1alpha1.ObjectRef{Name: "my-storage"},
+				Spec: backupv1.BackupSpec{
+					Origin:       backupv1.BackupOrigin{Type: backupv1.BackupOriginTypeInstance, InstanceRef: &commonv1.ObjectRef{Name: testName}},
+					StorageRef:   commonv1.ObjectRef{Name: "my-storage"},
 					ScheduleName: schedule,
 				},
-				Status: backupv1alpha1.BackupStatus{State: backupv1alpha1.BackupStateSucceeded},
+				Status: backupv1.BackupStatus{State: backupv1.BackupStateSucceeded},
 			}
 		}
 		pruned := mirrored("my-search-daily-20261103-020000-abcd1234", "daily")
@@ -195,12 +195,12 @@ func TestMirrorScheduledBackups(t *testing.T) {
 
 		require.NoError(t, mirrorScheduledBackups(c))
 
-		err := cl.Get(context.Background(), client.ObjectKeyFromObject(pruned), &backupv1alpha1.Backup{})
+		err := cl.Get(context.Background(), client.ObjectKeyFromObject(pruned), &backupv1.Backup{})
 		assert.True(t, client.IgnoreNotFound(err) == nil && err != nil, "Backup of a deleted snapshot must be removed")
-		require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(onDemand), &backupv1alpha1.Backup{}),
+		require.NoError(t, cl.Get(context.Background(), client.ObjectKeyFromObject(onDemand), &backupv1.Backup{}),
 			"on-demand backups are never pruned")
 		require.NoError(t, cl.Get(context.Background(),
-			client.ObjectKey{Namespace: testNamespace, Name: "my-search-daily-20261104-020000-efgh5678"}, &backupv1alpha1.Backup{}))
+			client.ObjectKey{Namespace: testNamespace, Name: "my-search-daily-20261104-020000-efgh5678"}, &backupv1.Backup{}))
 	})
 }
 
@@ -222,18 +222,18 @@ func TestValidateBackupSchedules(t *testing.T) {
 	})
 
 	t.Run("valid schedule name", func(t *testing.T) {
-		cfg := &corev1alpha1.InstanceBackupSpec{Storages: []corev1alpha1.InstanceBackupStorage{{
-			StorageRef: commonv1alpha1.ObjectRef{Name: "s"},
-			Schedules:  []corev1alpha1.InstanceBackupSchedule{{Name: "daily-full"}},
+		cfg := &oecorev1.InstanceBackupSpec{Storages: []oecorev1.InstanceBackupStorage{{
+			StorageRef: commonv1.ObjectRef{Name: "s"},
+			Schedules:  []oecorev1.InstanceBackupSchedule{{Name: "daily-full"}},
 		}}}
 
 		assert.Empty(t, validateBackupSchedules(cfg))
 	})
 
 	t.Run("invalid schedule name", func(t *testing.T) {
-		cfg := &corev1alpha1.InstanceBackupSpec{Storages: []corev1alpha1.InstanceBackupStorage{{
-			StorageRef: commonv1alpha1.ObjectRef{Name: "s"},
-			Schedules:  []corev1alpha1.InstanceBackupSchedule{{Name: "Daily_Full"}},
+		cfg := &oecorev1.InstanceBackupSpec{Storages: []oecorev1.InstanceBackupStorage{{
+			StorageRef: commonv1.ObjectRef{Name: "s"},
+			Schedules:  []oecorev1.InstanceBackupSchedule{{Name: "Daily_Full"}},
 		}}}
 
 		errs := validateBackupSchedules(cfg)

@@ -4,13 +4,14 @@ import (
 	"fmt"
 	"time"
 
+	"k8s.io/apimachinery/pkg/api/resource"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"sigs.k8s.io/controller-runtime/pkg/log"
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // Compile-time interface checks.
@@ -27,7 +28,7 @@ var newOpenSearchClientFunc = newOpenSearchClient
 // this creates the snapshot on first sync and polls its state afterwards.
 // The target repository is backup.Spec.StorageRef.Name, registered on the
 // cluster by buildBackupConfig from Instance.spec.backup.storages.
-func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Backup) (controller.BackupExecutionStatus, error) {
+func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1.Backup) (controller.BackupExecutionStatus, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Syncing backup", "name", backup.Name)
 
@@ -35,7 +36,7 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 		return controller.BackupExecutionStatus{}, err
 	} else if !ready {
 		return controller.BackupExecutionStatus{
-			State:   backupv1alpha1.BackupStatePending,
+			State:   backupv1.BackupStatePending,
 			Message: "waiting for the OpenSearch cluster to be running",
 		}, nil
 	}
@@ -52,13 +53,13 @@ func (p *Provider) SyncBackup(c *controller.Context, backup *backupv1alpha1.Back
 	if isNotFound(err) {
 		if err := osClient.createSnapshot(repo, snap); err != nil {
 			return controller.BackupExecutionStatus{
-				State:   backupv1alpha1.BackupStatePending,
+				State:   backupv1.BackupStatePending,
 				Message: fmt.Sprintf("starting snapshot: %v", err),
 			}, nil
 		}
 		// StartedAt records that a snapshot may exist; CleanupBackup relies on it.
 		now := metav1.Now()
-		return controller.BackupExecutionStatus{State: backupv1alpha1.BackupStateRunning, StartedAt: &now}, nil
+		return controller.BackupExecutionStatus{State: backupv1.BackupStateRunning, StartedAt: &now}, nil
 	}
 	if err != nil {
 		return controller.BackupExecutionStatus{}, fmt.Errorf("get snapshot %q in repository %q: %w", snap, repo, err)
@@ -76,26 +77,25 @@ func backupExecutionStatus(osClient *openSearchClient, repo string, info *snapsh
 
 	switch info.State {
 	case snapshotStateInProgress:
-		exec.State = backupv1alpha1.BackupStateRunning
+		exec.State = backupv1.BackupStateRunning
 	case snapshotStateSuccess:
-		exec.State = backupv1alpha1.BackupStateSucceeded
+		exec.State = backupv1.BackupStateSucceeded
 		if info.EndTimeInMillis > 0 {
 			t := metav1.NewTime(time.UnixMilli(info.EndTimeInMillis))
 			exec.CompletedAt = &t
 		}
 		if size, err := osClient.getSnapshotSize(repo, info.Snapshot); err == nil && size > 0 {
-			s := fmt.Sprintf("%d", size)
-			exec.Size = &s
+			exec.Size = resource.NewQuantity(size, resource.BinarySI)
 		}
 	case snapshotStatePartial, snapshotStateFailed, snapshotStateIncompatible:
-		exec.State = backupv1alpha1.BackupStateFailed
+		exec.State = backupv1.BackupStateFailed
 		exec.Message = fmt.Sprintf("snapshot state is %q", info.State)
 		if info.EndTimeInMillis > 0 {
 			t := metav1.NewTime(time.UnixMilli(info.EndTimeInMillis))
 			exec.CompletedAt = &t
 		}
 	default:
-		exec.State = backupv1alpha1.BackupStatePending
+		exec.State = backupv1.BackupStatePending
 	}
 	return exec
 }
@@ -103,11 +103,11 @@ func backupExecutionStatus(osClient *openSearchClient, repo string, info *snapsh
 // CleanupBackup deletes the snapshot via the REST API, unless
 // DeletionPolicy is Retain, in which case the snapshot data is left in the
 // repository and only the Backup CR's finalizer is released.
-func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1alpha1.Backup) (bool, error) {
+func (p *Provider) CleanupBackup(c *controller.Context, backup *backupv1.Backup) (bool, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Cleaning up backup", "name", backup.Name)
 
-	if backup.Spec.DeletionPolicy == backupv1alpha1.BackupDeletionPolicyRetain {
+	if backup.Spec.DeletionPolicy == backupv1.BackupDeletionPolicyRetain {
 		return true, nil
 	}
 

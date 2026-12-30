@@ -21,9 +21,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -92,7 +92,7 @@ func (ca testCA) serverSecretFor(t *testing.T, name string, dnsNames []string, p
 	}
 }
 
-func withParameters(in *corev1alpha1.Instance, raw string) *corev1alpha1.Instance {
+func withParameters(in *oecorev1.Instance, raw string) *oecorev1.Instance {
 	in.Spec.Parameters = &runtime.RawExtension{Raw: []byte(raw)}
 	return in
 }
@@ -232,7 +232,7 @@ func parseBundle(data []byte) ([]*x509.Certificate, error) {
 
 func TestSyncUserSecret(t *testing.T) {
 	in := testInstance(validEngine())
-	in.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: "creds"}
+	in.Spec.UserSecretRef = &commonv1.SecretRef{Name: "creds"}
 	user := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{Name: "creds", Namespace: testNamespace},
 		Data:       map[string][]byte{"password": []byte("s3cret-Passw0rd")},
@@ -271,8 +271,8 @@ func TestValidateReferencesSecurity(t *testing.T) {
 		}
 		return s
 	}
-	withUser := func(in *corev1alpha1.Instance) *corev1alpha1.Instance {
-		in.Spec.UserSecretRef = &commonv1alpha1.SecretRef{Name: "creds"}
+	withUser := func(in *oecorev1.Instance) *oecorev1.Instance {
+		in.Spec.UserSecretRef = &commonv1.SecretRef{Name: "creds"}
 		return in
 	}
 	customCluster := func() *opensearchv1.OpenSearchCluster {
@@ -286,7 +286,7 @@ func TestValidateReferencesSecurity(t *testing.T) {
 
 	tests := []struct {
 		name string
-		in   *corev1alpha1.Instance
+		in   *oecorev1.Instance
 		objs []client.Object
 		want []string
 	}{
@@ -381,14 +381,14 @@ func TestSyncAdditionalNames(t *testing.T) {
 	}
 	syncStored := func(t *testing.T, cl client.Client) (*controller.Context, error) {
 		t.Helper()
-		in := &corev1alpha1.Instance{}
+		in := &oecorev1.Instance{}
 		require.NoError(t, cl.Get(ctx, key, in))
 		c := controller.NewContext(ctx, cl, in, common.ProviderName)
 		return c, New().Sync(c)
 	}
-	updateInstance := func(t *testing.T, cl client.Client, mutate func(*corev1alpha1.Instance)) {
+	updateInstance := func(t *testing.T, cl client.Client, mutate func(*oecorev1.Instance)) {
 		t.Helper()
-		in := &corev1alpha1.Instance{}
+		in := &oecorev1.Instance{}
 		require.NoError(t, cl.Get(ctx, key, in))
 		mutate(in)
 		require.NoError(t, cl.Update(ctx, in))
@@ -416,7 +416,7 @@ func TestSyncAdditionalNames(t *testing.T) {
 	created := restartAnnotation(t, cl)
 	assert.Equal(t, namesHash([]string{"a.example.com", "b.example.com"}), created)
 
-	updateInstance(t, cl, func(in *corev1alpha1.Instance) {
+	updateInstance(t, cl, func(in *oecorev1.Instance) {
 		in.Spec.Parameters.Raw = []byte(params("c.example.com"))
 	})
 	c, err = syncStored(t, cl)
@@ -429,8 +429,8 @@ func TestSyncAdditionalNames(t *testing.T) {
 	assert.NotContains(t, certNames(t, cl), "c.example.com")
 	assert.Equal(t, created, restartAnnotation(t, cl))
 
-	updateInstance(t, cl, func(in *corev1alpha1.Instance) {
-		in.Spec.Maintenance = &corev1alpha1.MaintenanceSpec{Approved: pending[0].ApprovalToken}
+	updateInstance(t, cl, func(in *oecorev1.Instance) {
+		in.Spec.Maintenance = &oecorev1.MaintenanceSpec{Approved: pending[0].ApprovalToken}
 	})
 	_, err = syncStored(t, cl)
 	require.ErrorAs(t, err, &wait, "waits for cert-manager to reissue the certificate")
@@ -445,7 +445,7 @@ func TestSyncAdditionalNames(t *testing.T) {
 	assert.Empty(t, c.GetPendingMaintenance())
 
 	own := certificateDNSNames(testName, testNamespace, common.TopologyStandard)[0]
-	updateInstance(t, cl, func(in *corev1alpha1.Instance) {
+	updateInstance(t, cl, func(in *oecorev1.Instance) {
 		in.Spec.Parameters.Raw = []byte(params("c.example.com", own, "c.example.com"))
 	})
 	c, err = syncStored(t, cl)

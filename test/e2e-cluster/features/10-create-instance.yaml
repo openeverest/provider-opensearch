@@ -1,6 +1,6 @@
 # Three nodes on the older bundle, so the upgrade is a real rolling upgrade
 # that has to keep the cluster healthy, with Dashboards on the same bundle.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

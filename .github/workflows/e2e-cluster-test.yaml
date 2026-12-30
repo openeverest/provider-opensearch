@@ -37,7 +37,9 @@ jobs:
       - name: Resolve OpenEverest ref
         id: openeverest
         run: |
-          version=$(awk '$1 == "github.com/openeverest/openeverest/v2" {print $2}' go.mod)
+          # While go.mod pins core main, a replace directive names the commit.
+          version=$(awk '$1 == "replace" && $2 == "github.com/openeverest/openeverest/api/v2" {print $NF; exit}' go.mod)
+          [[ -n $version ]] || version=$(awk '$1 == "github.com/openeverest/openeverest/api/v2" {print $2}' go.mod)
           if [[ "$version" =~ [.-][0-9]{14}-([0-9a-f]{12})$ ]]; then
             # actions/checkout needs the full commit SHA.
             version=$(gh api "repos/openeverest/openeverest/commits/${BASH_REMATCH[1]}" --jq .sha)

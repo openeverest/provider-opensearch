@@ -15,10 +15,10 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -85,7 +85,7 @@ func TestClusterStatus(t *testing.T) {
 			},
 			waiting:   true,
 			available: controller.Available,
-			operation: corev1alpha1.ConditionUpgrading,
+			operation: oecorev1.ConditionUpgrading,
 		},
 		{
 			// The operator has not picked up the new version yet: the cached
@@ -95,7 +95,7 @@ func TestClusterStatus(t *testing.T) {
 			want:      clusterWant{version: "3.9.0", nodes: 3},
 			waiting:   true,
 			available: controller.Available,
-			operation: corev1alpha1.ConditionUpgrading,
+			operation: oecorev1.ConditionUpgrading,
 		},
 		{
 			// Between two node restarts every node is up and the cluster green.
@@ -125,7 +125,7 @@ func TestClusterStatus(t *testing.T) {
 			nodes:     nodeRollout{staleImage: 2},
 			waiting:   true,
 			available: controller.Available,
-			operation: corev1alpha1.ConditionUpgrading,
+			operation: oecorev1.ConditionUpgrading,
 		},
 		{
 			name:      "nodes not on the StatefulSet's latest revision",
@@ -279,21 +279,21 @@ func TestStatus(t *testing.T) {
 
 	t.Run("running restore reports restoring", func(t *testing.T) {
 		restore := testRestore("my-backup")
-		restore.Status.State = backupv1alpha1.RestoreStateRunning
+		restore.Status.State = backupv1.RestoreStateRunning
 		c, _ := newTestContext(t, testInstance(validEngine()), readyCluster(), adminSecret(), restore)
 
 		got, err := New().Status(c)
 
 		require.NoError(t, err)
 		assert.False(t, got.Converged)
-		assert.Equal(t, corev1alpha1.ConditionRestoring, operationTypes(got))
+		assert.Equal(t, oecorev1.ConditionRestoring, operationTypes(got))
 		assert.Equal(t, controller.Unavailable, got.Available)
 		assert.Equal(t, "secret", got.ConnectionDetails.Password)
 	})
 
 	t.Run("finished restore does not override", func(t *testing.T) {
 		restore := testRestore("my-backup")
-		restore.Status.State = backupv1alpha1.RestoreStateSucceeded
+		restore.Status.State = backupv1.RestoreStateSucceeded
 		c, _ := newTestContext(t, testInstance(validEngine()), readyCluster(), adminSecret(), restore)
 
 		got, err := New().Status(c)
@@ -311,11 +311,11 @@ func TestStatus(t *testing.T) {
 		assert.Error(t, err)
 	})
 
-	seeded := func() *corev1alpha1.Instance {
+	seeded := func() *oecorev1.Instance {
 		in := testInstance(validEngine())
-		in.Spec.DataSource = &backupv1alpha1.DataSource{
-			Type:   backupv1alpha1.DataSourceTypeBackup,
-			Backup: &backupv1alpha1.DataSourceBackup{BackupRef: commonv1alpha1.ObjectRef{Name: "my-backup"}},
+		in.Spec.DataSource = &backupv1.DataSource{
+			Type:   backupv1.DataSourceTypeBackup,
+			Backup: &backupv1.DataSourceBackup{BackupRef: commonv1.ObjectRef{Name: "my-backup"}},
 		}
 		return in
 	}
@@ -370,14 +370,14 @@ func TestStatus(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.False(t, got.Converged)
-		assert.Equal(t, corev1alpha1.ConditionStorageResizing, operationTypes(got))
+		assert.Equal(t, oecorev1.ConditionStorageResizing, operationTypes(got))
 		assert.Contains(t, got.Operations[0].Message, pvc(1, "10Gi").Name)
 		assert.Equal(t, controller.Available, got.Available)
 	})
 
 	t.Run("desired replicas per component", func(t *testing.T) {
 		in := testInstance(validEngine())
-		in.Spec.Components[common.ComponentDashboards] = corev1alpha1.ComponentSpec{}
+		in.Spec.Components[common.ComponentDashboards] = oecorev1.ComponentSpec{}
 		c, _ := newTestContext(t, in)
 
 		got, err := New().Status(c)

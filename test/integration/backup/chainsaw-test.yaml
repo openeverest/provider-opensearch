@@ -40,7 +40,7 @@ spec:
       try:
         - apply:
             resource:
-              apiVersion: backup.openeverest.io/v1alpha1
+              apiVersion: backup.openeverest.io/v1
               kind: Backup
               metadata:
                 name: on-demand
@@ -55,7 +55,7 @@ spec:
                     name: test-instance
         - assert:
             resource:
-              apiVersion: backup.openeverest.io/v1alpha1
+              apiVersion: backup.openeverest.io/v1
               kind: Backup
               metadata:
                 name: on-demand
@@ -86,7 +86,7 @@ spec:
       try:
         - patch:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance

@@ -1,6 +1,6 @@
 # Once every node runs the plugin and the user exists, the endpoint is
 # published: HTTPS on the HTTP port, verified with the cluster's CA.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: test-instance

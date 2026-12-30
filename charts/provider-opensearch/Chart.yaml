@@ -20,4 +20,4 @@ dependencies:
     repository: https://opensearch-project.github.io/opensearch-k8s-operator/
     condition: operator.enabled
 annotations:
-  openeverest.io/contract-version: "2.0.0-alpha.2"
+  openeverest.io/contract-version: "2.0.0-rc.1"

@@ -55,7 +55,7 @@ spec:
       try:
         - patch:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -78,7 +78,7 @@ spec:
         # the Upgrading operation and stays available.
         - assert:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -92,7 +92,7 @@ spec:
                 -p '{"status":{"version":"3.8.0"}}'
         - assert:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -116,7 +116,7 @@ spec:
             check:
               ($error != null): true
               (contains($stderr, 'spec.components[engine].storage.storageClass')): true
-              (contains($stderr, 'cannot be changed after creation')): true
+              (contains($stderr, 'may not be changed or removed once set')): true
         - script:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \
@@ -138,10 +138,13 @@ spec:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \
                 -p '{"spec":{"components":{"dashboards":{"version":"3.7.0"}}}}'
+            # The standard topology's supportedFields leave out a component
+            # version pin, so the runtime refuses it before the provider
+            # compares it with the engine's.
             check:
               ($error != null): true
               (contains($stderr, 'spec.components[dashboards].version')): true
-              (contains($stderr, 'must match the engine version 3.8.0')): true
+              (contains($stderr, 'the provider does not support this field in the standard topology')): true
         - script:
             content: |
               kubectl -n $NAMESPACE patch instance test-instance --type merge \
@@ -177,7 +180,7 @@ spec:
       try:
         - patch:
             resource:
-              apiVersion: core.openeverest.io/v1alpha1
+              apiVersion: core.openeverest.io/v1
               kind: Instance
               metadata:
                 name: test-instance
@@ -185,7 +188,7 @@ spec:
                 components:
                   engine:
                     service:
-                      serviceType: ClusterIP
+                      type: ClusterIP
         - error:
             resource:
               apiVersion: v1

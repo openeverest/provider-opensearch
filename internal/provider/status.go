@@ -15,8 +15,8 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -87,14 +87,14 @@ func clusterStatus(cluster *opensearchv1.OpenSearchCluster, want clusterWant, no
 		if st.Version != "" && st.Version != want.version {
 			message = fmt.Sprintf("Upgrading OpenSearch from %s to %s", st.Version, want.version)
 		}
-		s = s.WithOperation(corev1alpha1.ConditionUpgrading, reasonUpgradingVersion, message)
+		s = s.WithOperation(oecorev1.ConditionUpgrading, reasonUpgradingVersion, message)
 		s.Message = message
 	case nodes.staleImage > 0:
 		// The provider pins the image, so the operator rolls a version change
 		// out as a restart of the nodes, and reports the new version at once.
 		message := fmt.Sprintf("Upgrading OpenSearch to %s: %d of %d nodes still run another image",
 			want.version, nodes.staleImage, want.nodes)
-		s = s.WithOperation(corev1alpha1.ConditionUpgrading, reasonUpgradingVersion, message)
+		s = s.WithOperation(oecorev1.ConditionUpgrading, reasonUpgradingVersion, message)
 		s.Message = message
 	case st.AvailableNodes != want.nodes:
 		s.Message = fmt.Sprintf("%d of %d nodes available", st.AvailableNodes, want.nodes)
@@ -176,7 +176,7 @@ func wantedCluster(c *controller.Context) (clusterWant, error) {
 
 // withDesiredReplicas reports how many pods each component will have once
 // the current spec has converged.
-func withDesiredReplicas(in *corev1alpha1.Instance, s controller.Status) controller.Status {
+func withDesiredReplicas(in *oecorev1.Instance, s controller.Status) controller.Status {
 	for _, def := range nodePoolDefs(topologyOf(in)) {
 		if component, ok := in.Spec.Components[def.component]; ok {
 			s = s.WithDesiredReplicas(def.component, ptr.Deref(component.Replicas, def.defaultReplicas))

@@ -2,7 +2,7 @@
 # cert-manager ClusterIssuer, valid for an external name as well. Create the
 # ClusterIssuer first (see README, "Bring your own CA"), and point
 # search.example.com at the <name>-exposed LoadBalancer.
-apiVersion: core.openeverest.io/v1alpha1
+apiVersion: core.openeverest.io/v1
 kind: Instance
 metadata:
   name: opensearch-tls
@@ -30,4 +30,4 @@ spec:
       storage:
         size: 50Gi
       service:
-        serviceType: LoadBalancer
+        type: LoadBalancer

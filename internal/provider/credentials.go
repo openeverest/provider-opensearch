@@ -7,8 +7,8 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/util/validation/field"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // adminUsername is the only user the operator seeds; it reads just the
@@ -26,7 +26,7 @@ func adminCredentialsName(clusterName string) string {
 
 // adminCredentialsSecretName is the Secret with the admin user's credentials:
 // the copy of the user's, or the one the operator generated.
-func adminCredentialsSecretName(in *corev1alpha1.Instance) string {
+func adminCredentialsSecretName(in *oecorev1.Instance) string {
 	if in.Spec.UserSecretRef != nil {
 		return adminCredentialsName(in.Name)
 	}
@@ -35,7 +35,7 @@ func adminCredentialsSecretName(in *corev1alpha1.Instance) string {
 
 // validateUserSecretRef rejects adding spec.userSecretRef to an existing
 // Instance; core only keeps it from changing once set.
-func validateUserSecretRef(in, old *corev1alpha1.Instance) field.ErrorList {
+func validateUserSecretRef(in, old *oecorev1.Instance) field.ErrorList {
 	if old != nil && old.Spec.UserSecretRef == nil && in.Spec.UserSecretRef != nil {
 		return field.ErrorList{field.Forbidden(userSecretRefPath, "can only be set when the instance is created")}
 	}

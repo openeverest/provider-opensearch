@@ -10,9 +10,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // SyncRestore restores a snapshot in place, driving it through the cluster's
@@ -26,15 +26,15 @@ import (
 //
 // Restore.status.startedAt, which the runtime keeps once set, records that
 // the restore was started; afterwards only its progress is polled.
-func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Restore) (controller.RestoreExecutionStatus, error) {
+func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1.Restore) (controller.RestoreExecutionStatus, error) {
 	l := log.FromContext(c.Context())
 	l.Info("Syncing restore", "name", restore.Name)
 
-	if restore.Spec.DataSource.Type != backupv1alpha1.DataSourceTypeBackup || restore.Spec.DataSource.Backup == nil {
+	if restore.Spec.DataSource.Type != backupv1.DataSourceTypeBackup || restore.Spec.DataSource.Backup == nil {
 		return failedRestore("point-in-time recovery is not supported; restore from a Backup"), nil
 	}
 
-	backup := &backupv1alpha1.Backup{}
+	backup := &backupv1.Backup{}
 	if err := c.Get(backup, restore.Spec.DataSource.Backup.BackupRef.Name); err != nil {
 		if apierrors.IsNotFound(err) {
 			return pendingRestore("waiting for the source Backup to exist"), nil
@@ -92,7 +92,7 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 		}
 		now := metav1.Now()
 		return controller.RestoreExecutionStatus{
-			State:     backupv1alpha1.RestoreStateRunning,
+			State:     backupv1.RestoreStateRunning,
 			Message:   fmt.Sprintf("restoring %d indices", len(indices)),
 			StartedAt: &now,
 		}, nil
@@ -100,27 +100,27 @@ func (p *Provider) SyncRestore(c *controller.Context, restore *backupv1alpha1.Re
 
 	progress, err := osClient.restoreRecoveryStatus(indices)
 	if err != nil {
-		return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStateRunning,
+		return controller.RestoreExecutionStatus{State: backupv1.RestoreStateRunning,
 			Message: fmt.Sprintf("reading restore progress: %v", err)}, nil
 	}
 	if progress != restoreDone {
-		return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStateRunning}, nil
+		return controller.RestoreExecutionStatus{State: backupv1.RestoreStateRunning}, nil
 	}
 	now := metav1.Now()
 	return controller.RestoreExecutionStatus{
-		State:       backupv1alpha1.RestoreStateSucceeded,
+		State:       backupv1.RestoreStateSucceeded,
 		Message:     fmt.Sprintf("restored %d indices", len(indices)),
 		CompletedAt: &now,
 	}, nil
 }
 
 func pendingRestore(message string) controller.RestoreExecutionStatus {
-	return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStatePending, Message: message}
+	return controller.RestoreExecutionStatus{State: backupv1.RestoreStatePending, Message: message}
 }
 
 func failedRestore(message string) controller.RestoreExecutionStatus {
 	now := metav1.Now()
-	return controller.RestoreExecutionStatus{State: backupv1alpha1.RestoreStateFailed, Message: message, CompletedAt: &now}
+	return controller.RestoreExecutionStatus{State: backupv1.RestoreStateFailed, Message: message, CompletedAt: &now}
 }
 
 // clusterReady reports whether the operator has the cluster running, which a
@@ -142,7 +142,7 @@ func clusterReady(c *controller.Context) (bool, error) {
 // recorded, so it is exposed through a read-only repository the provider
 // registers: two clusters must never write to the same repository. The path
 // still resolves once the source Instance is gone.
-func sourceRepository(c *controller.Context, osClient *openSearchClient, backup *backupv1alpha1.Backup) (string, error) {
+func sourceRepository(c *controller.Context, osClient *openSearchClient, backup *backupv1.Backup) (string, error) {
 	storage, origin := backup.Spec.StorageRef.Name, backupOrigin(backup)
 	if origin == "" || origin == c.Name() {
 		return storage, nil
@@ -170,7 +170,7 @@ func sourceRepository(c *controller.Context, osClient *openSearchClient, backup 
 }
 
 // backupOrigin returns the Instance a Backup was taken of, or "" when unknown.
-func backupOrigin(backup *backupv1alpha1.Backup) string {
+func backupOrigin(backup *backupv1.Backup) string {
 	if ref := backup.Spec.Origin.InstanceRef; ref != nil {
 		return ref.Name
 	}
@@ -181,13 +181,13 @@ func backupOrigin(backup *backupv1alpha1.Backup) string {
 // storage this Instance does not use: the repository authenticates with the
 // storage's client, whose keys are only in the keystore of Instances that
 // list the storage in spec.backup.storages.
-func requireSourceStorage(c *controller.Context, backup *backupv1alpha1.Backup) error {
+func requireSourceStorage(c *controller.Context, backup *backupv1.Backup) error {
 	origin, storage := backupOrigin(backup), backup.Spec.StorageRef.Name
 	if origin == "" || origin == c.Name() {
 		return nil
 	}
 	backupCfg := c.Instance().Spec.Backup
-	if backupCfg != nil && backupCfg.Enabled && slices.ContainsFunc(backupCfg.Storages, func(s corev1alpha1.InstanceBackupStorage) bool {
+	if backupCfg != nil && backupCfg.Enabled && slices.ContainsFunc(backupCfg.Storages, func(s oecorev1.InstanceBackupStorage) bool {
 		return s.StorageRef.Name == storage
 	}) {
 		return nil
@@ -203,7 +203,7 @@ func sourceRepositoryName(storage, origin string) string {
 
 // CleanupRestore has nothing to roll back: the data is already restored in
 // place, and deleting the Restore record should not undo it.
-func (p *Provider) CleanupRestore(_ *controller.Context, _ *backupv1alpha1.Restore) (bool, error) {
+func (p *Provider) CleanupRestore(_ *controller.Context, _ *backupv1.Restore) (bool, error) {
 	return true, nil
 }
 

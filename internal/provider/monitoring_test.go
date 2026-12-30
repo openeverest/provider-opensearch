@@ -11,17 +11,17 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
 
 // alwaysMetrics asks for the metrics endpoints with no destination bound.
-func alwaysMetrics(in *corev1alpha1.Instance) *corev1alpha1.Instance {
-	in.Spec.Monitoring = &corev1alpha1.InstanceMonitoringSpec{Sources: &corev1alpha1.InstanceMonitoringSources{
-		Metrics: &corev1alpha1.InstanceMetricsSource{Policy: corev1alpha1.MonitoringSourcePolicyAlways},
+func alwaysMetrics(in *oecorev1.Instance) *oecorev1.Instance {
+	in.Spec.Monitoring = &oecorev1.InstanceMonitoringSpec{Sources: &oecorev1.InstanceMonitoringSources{
+		Metrics: &oecorev1.InstanceMetricsSource{Policy: oecorev1.MonitoringSourcePolicyAlways},
 	}}
 	return in
 }
@@ -52,7 +52,7 @@ func TestExporterEnabled(t *testing.T) {
 
 	t.Run("a destination not resolved yet keeps the live exporter", func(t *testing.T) {
 		in := testInstance(validEngine())
-		in.Spec.Monitoring = &corev1alpha1.InstanceMonitoringSpec{Destinations: []corev1alpha1.InstanceMonitoringDestination{{Name: "prom"}}}
+		in.Spec.Monitoring = &oecorev1.InstanceMonitoringSpec{Destinations: []oecorev1.InstanceMonitoringDestination{{Name: "prom"}}}
 		c, _ := newTestContext(t, in)
 
 		enabled, err := exporterEnabled(c, withExporter(&opensearchv1.OpenSearchCluster{}))
@@ -65,7 +65,7 @@ func TestExporterEnabled(t *testing.T) {
 func TestBuildClusterSpecExporter(t *testing.T) {
 	spec := buildClusterSpec(clusterInputs{
 		name: testName, namespace: testNamespace, topology: common.TopologyStandard,
-		components:    map[string]corev1alpha1.ComponentSpec{common.ComponentEngine: validEngine()},
+		components:    map[string]oecorev1.ComponentSpec{common.ComponentEngine: validEngine()},
 		version:       "3.8.0",
 		backupPlugins: []string{s3Plugin},
 		exporter:      true,
@@ -149,8 +149,8 @@ func TestMonitoringSources(t *testing.T) {
 
 		require.NoError(t, err)
 		require.NotNil(t, got)
-		assert.Equal(t, []corev1alpha1.MonitoringCredential{{
-			Profile: metricsProfile, SecretRef: commonv1alpha1.SecretRef{Name: monitoringUserName(testName)},
+		assert.Equal(t, []oecorev1.MonitoringCredential{{
+			Profile: metricsProfile, SecretRef: commonv1.SecretRef{Name: monitoringUserName(testName)},
 		}}, got.Credentials)
 		require.Len(t, got.Metrics, 1)
 		m := got.Metrics[0]

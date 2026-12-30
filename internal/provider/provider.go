@@ -20,10 +20,10 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	monitoringv1alpha1 "github.com/openeverest/openeverest/v2/api/monitoring/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	monitoringv1 "github.com/openeverest/openeverest/api/v2/monitoring/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/definition/backupclasses"
 	"github.com/openeverest/provider-opensearch/internal/common"
@@ -46,7 +46,7 @@ func New() *Provider {
 			SchemeFuncs: []func(*runtime.Scheme) error{
 				opensearchv1.AddToScheme,
 				// Sync reads the MonitoringBindings through RequiredSources.
-				monitoringv1alpha1.AddToScheme,
+				monitoringv1.AddToScheme,
 				// Read by ValidateReferences to check volume expansion support.
 				storagev1.AddToScheme,
 				// The Dashboards Deployment the operator leaves behind is deleted by Sync.
@@ -62,7 +62,7 @@ func New() *Provider {
 				// monitoring user created.
 				controller.WatchOwned(&opensearchv1.OpensearchUser{}),
 				// Status reports Restoring while a Restore of the Instance runs.
-				controller.WatchExternal(&backupv1alpha1.Restore{}, handler.EnqueueRequestsFromMapFunc(restoreInstance)),
+				controller.WatchExternal(&backupv1.Restore{}, handler.EnqueueRequestsFromMapFunc(restoreInstance)),
 			},
 		},
 	}
@@ -258,7 +258,7 @@ func (p *Provider) Sync(c *controller.Context) error {
 
 // resolveVersion returns the requested component version, or the provider
 // default for componentType when the Instance does not set one.
-func resolveVersion(spec *corev1alpha1.ProviderSpec, component corev1alpha1.ComponentSpec, componentType string) string {
+func resolveVersion(spec *oecorev1.ProviderSpec, component oecorev1.ComponentSpec, componentType string) string {
 	if component.Version != "" {
 		return component.Version
 	}
@@ -319,7 +319,7 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 		return controller.Status{}, err
 	}
 	if resizing != "" {
-		status = status.WithOperation(corev1alpha1.ConditionStorageResizing, reasonResizingVolumes, resizing)
+		status = status.WithOperation(oecorev1.ConditionStorageResizing, reasonResizingVolumes, resizing)
 		status.Message = cmp.Or(status.Message, resizing)
 	}
 
@@ -337,7 +337,7 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 	}
 	if restoring != "" {
 		message := fmt.Sprintf("Restoring from Restore %q", restoring)
-		status = status.WithOperation(corev1alpha1.ConditionRestoring, reasonRestoringSnapshot, message).
+		status = status.WithOperation(oecorev1.ConditionRestoring, reasonRestoringSnapshot, message).
 			WithUnavailable(reasonRestoringSnapshot, "The indices being restored are closed until the restore finishes")
 		status.Message = cmp.Or(status.Message, message)
 	}
@@ -348,7 +348,7 @@ func (p *Provider) Status(c *controller.Context) (controller.Status, error) {
 
 // restoreInstance maps a Restore to the Instance it restores into.
 func restoreInstance(_ context.Context, obj client.Object) []reconcile.Request {
-	restore, ok := obj.(*backupv1alpha1.Restore)
+	restore, ok := obj.(*backupv1.Restore)
 	if !ok || restore.Spec.InstanceRef.Name == "" {
 		return nil
 	}
@@ -365,7 +365,7 @@ func activeRestore(c *controller.Context) (string, error) {
 		return "", fmt.Errorf("list restores: %w", err)
 	}
 	for _, r := range restores {
-		if r.DeletionTimestamp.IsZero() && r.Status.State == backupv1alpha1.RestoreStateRunning {
+		if r.DeletionTimestamp.IsZero() && r.Status.State == backupv1.RestoreStateRunning {
 			return r.Name, nil
 		}
 	}

@@ -11,9 +11,9 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -71,7 +71,7 @@ var (
 )
 
 // topologyOf returns the Instance's topology; an unset type is standard.
-func topologyOf(in *corev1alpha1.Instance) string {
+func topologyOf(in *oecorev1.Instance) string {
 	if t := in.GetTopologyType(); t != "" {
 		return t
 	}
@@ -102,7 +102,7 @@ func clientServiceHost(clusterName, namespace string) string {
 }
 
 // clientPodSelector selects the pods that serve client requests.
-func clientPodSelector(clusterName, topology string, components map[string]corev1alpha1.ComponentSpec) map[string]string {
+func clientPodSelector(clusterName, topology string, components map[string]oecorev1.ComponentSpec) map[string]string {
 	selector := map[string]string{clusterLabel: clusterName}
 	if topology != common.TopologyDedicated {
 		return selector
@@ -135,7 +135,7 @@ type clusterInputs struct {
 	name       string
 	namespace  string
 	topology   string
-	components map[string]corev1alpha1.ComponentSpec
+	components map[string]oecorev1.ComponentSpec
 	// configs holds each OpenSearch component's parsed opensearch.yml
 	// fragment, keyed by component name.
 	configs        map[string]map[string]string
@@ -238,7 +238,7 @@ func buildClusterSpec(in clusterInputs) opensearchv1.ClusterSpec {
 	}
 }
 
-func buildNodePool(clusterName string, def nodePoolDef, component corev1alpha1.ComponentSpec, additionalConfig map[string]string) opensearchv1.NodePool {
+func buildNodePool(clusterName string, def nodePoolDef, component oecorev1.ComponentSpec, additionalConfig map[string]string) opensearchv1.NodePool {
 	pool := opensearchv1.NodePool{
 		Component:        def.pool,
 		AdditionalConfig: additionalConfig,
@@ -268,7 +268,7 @@ func buildNodePool(clusterName string, def nodePoolDef, component corev1alpha1.C
 		}
 	}
 
-	var policy commonv1alpha1.SchedulingPolicy
+	var policy commonv1.SchedulingPolicy
 	if component.SchedulingPolicy != nil {
 		policy = *component.SchedulingPolicy
 	}
@@ -298,7 +298,7 @@ func nodePoolPDB() *opensearchv1.PdbConfig {
 // buildDashboardsConfig maps the optional dashboards component onto the
 // OpenSearchCluster's embedded DashboardsConfig. TLS is always generated,
 // consistent with the main cluster's always-on TLS.
-func buildDashboardsConfig(dashboards corev1alpha1.ComponentSpec, version, image string) opensearchv1.DashboardsConfig {
+func buildDashboardsConfig(dashboards oecorev1.ComponentSpec, version, image string) opensearchv1.DashboardsConfig {
 	cfg := opensearchv1.DashboardsConfig{
 		Enable:   true,
 		Version:  version,
@@ -317,12 +317,9 @@ func buildDashboardsConfig(dashboards corev1alpha1.ComponentSpec, version, image
 	}
 	if svc := dashboards.Service; svc != nil {
 		cfg.Annotations = svc.Annotations
-		cfg.Service.Type = svc.ServiceType
-		if svc.LoadBalancerService != nil {
-			ranges := svc.LoadBalancerService.SourceRanges.NormalizedSourceRanges()
-			if len(ranges) > 0 {
-				cfg.Service.LoadBalancerSourceRanges = []string(ranges)
-			}
+		cfg.Service.Type = svc.Type
+		if ranges := svc.LoadBalancerSourceRanges.NormalizedSourceRanges(); len(ranges) > 0 {
+			cfg.Service.LoadBalancerSourceRanges = []string(ranges)
 		}
 	}
 	return cfg

@@ -74,6 +74,7 @@ spec:
               type: string
           type: object
       type: opensearch
+  defaultTopology: standard
   defaultVersion: 3.8.0
   monitoring:
     componentTypes:
@@ -271,7 +272,7 @@ spec:
                     value: LoadBalancer
                   - label: NodePort
                     value: NodePort
-              path: spec.components.engine.service.serviceType
+              path: spec.components.engine.service.type
               uiType: select
             managerConfiguration:
               fieldParams:
@@ -608,7 +609,7 @@ spec:
                     value: LoadBalancer
                   - label: NodePort
                     value: NodePort
-              path: spec.components.engine.service.serviceType
+              path: spec.components.engine.service.type
               uiType: select
             storageClass:
               dataSource:

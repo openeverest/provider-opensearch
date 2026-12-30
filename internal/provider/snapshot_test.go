@@ -12,33 +12,33 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	backupv1alpha1 "github.com/openeverest/openeverest/v2/api/backup/v1alpha1"
-	commonv1alpha1 "github.com/openeverest/openeverest/v2/api/common/v1alpha1"
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	s3class "github.com/openeverest/openeverest/v2/backupstorageclasses/s3"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	backupv1 "github.com/openeverest/openeverest/api/v2/backup/v1"
+	commonv1 "github.com/openeverest/openeverest/api/v2/common/v1"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	s3class "github.com/openeverest/openeverest/backupstorageclasses/v2/s3"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 )
 
 // testBackupStorage returns an accepted s3 BackupStorage named name, with
 // parameters params, and its credentials Secret.
-func testBackupStorage(name string, params map[string]any) (*backupv1alpha1.BackupStorage, *corev1.Secret) {
+func testBackupStorage(name string, params map[string]any) (*backupv1.BackupStorage, *corev1.Secret) {
 	raw, _ := json.Marshal(params)
-	bs := &backupv1alpha1.BackupStorage{
+	bs := &backupv1.BackupStorage{
 		ObjectMeta: metav1.ObjectMeta{Name: name, Namespace: testNamespace, Generation: 1},
-		Spec: backupv1alpha1.BackupStorageSpec{
-			BackupStorageClassRef: commonv1alpha1.ObjectRef{Name: s3class.ClassName},
-			Location: backupv1alpha1.BackupStorageLocation{
-				ObjectStore: &backupv1alpha1.ObjectStoreLocation{Bucket: "my-bucket", Prefix: "team-a"},
+		Spec: backupv1.BackupStorageSpec{
+			BackupStorageClassRef: commonv1.ObjectRef{Name: s3class.ClassName},
+			Location: backupv1.BackupStorageLocation{
+				ObjectStore: &backupv1.ObjectStoreLocation{Bucket: "my-bucket", Prefix: "team-a"},
 			},
 			Parameters: &runtime.RawExtension{Raw: raw},
-			Authentication: commonv1alpha1.Authentication{
+			Authentication: commonv1.Authentication{
 				Mode:                 s3class.AuthModeAccessKey,
-				CredentialsSecretRef: &commonv1alpha1.SecretRef{Name: name + "-creds"},
+				CredentialsSecretRef: &commonv1.SecretRef{Name: name + "-creds"},
 			},
 		},
-		Status: backupv1alpha1.BackupStorageStatus{Conditions: []metav1.Condition{{
-			Type: backupv1alpha1.BackupStorageConditionAccepted, Status: metav1.ConditionTrue,
-			Reason: backupv1alpha1.ReasonAccepted, ObservedGeneration: 1,
+		Status: backupv1.BackupStorageStatus{Conditions: []metav1.Condition{{
+			Type: backupv1.BackupStorageConditionAccepted, Status: metav1.ConditionTrue,
+			Reason: backupv1.ReasonAccepted, ObservedGeneration: 1,
 		}}},
 	}
 	secret := &corev1.Secret{
@@ -60,18 +60,18 @@ func minioParams() map[string]any {
 	}
 }
 
-func instanceWithBackup(storages ...corev1alpha1.InstanceBackupStorage) *corev1alpha1.Instance {
+func instanceWithBackup(storages ...oecorev1.InstanceBackupStorage) *oecorev1.Instance {
 	in := testInstance(validEngine())
-	in.Spec.Backup = &corev1alpha1.InstanceBackupSpec{
+	in.Spec.Backup = &oecorev1.InstanceBackupSpec{
 		Enabled:  true,
-		ClassRef: commonv1alpha1.ObjectRef{Name: backupClassName},
+		ClassRef: commonv1.ObjectRef{Name: backupClassName},
 		Storages: storages,
 	}
 	return in
 }
 
-func storageEntry(name string) corev1alpha1.InstanceBackupStorage {
-	return corev1alpha1.InstanceBackupStorage{StorageRef: commonv1alpha1.ObjectRef{Name: name}}
+func storageEntry(name string) oecorev1.InstanceBackupStorage {
+	return oecorev1.InstanceBackupStorage{StorageRef: commonv1.ObjectRef{Name: name}}
 }
 
 // storageReason returns the reason the runtime reports for the entry name.
@@ -174,7 +174,7 @@ func TestBuildBackupConfig(t *testing.T) {
 		assert.Equal(t, live.Spec.General.SnapshotRepositories, repos)
 		assert.Equal(t, live.Spec.General.Keystore, keystore)
 		assert.Equal(t, []string{s3Plugin}, plugins)
-		assert.Equal(t, corev1alpha1.ReasonBackupStorageNotAccepted, storageReason(t, c, "my-storage"))
+		assert.Equal(t, oecorev1.ReasonBackupStorageNotAccepted, storageReason(t, c, "my-storage"))
 	})
 
 	t.Run("gcs is rejected and does not block other storages", func(t *testing.T) {
@@ -189,13 +189,13 @@ func TestBuildBackupConfig(t *testing.T) {
 		require.NoError(t, err)
 		require.Len(t, repos, 1)
 		assert.Equal(t, "ok", repos[0].Name)
-		assert.Equal(t, corev1alpha1.ReasonImplementationUnsupported, storageReason(t, c, "gcs"))
+		assert.Equal(t, oecorev1.ReasonImplementationUnsupported, storageReason(t, c, "gcs"))
 	})
 
 	t.Run("custom CA is rejected", func(t *testing.T) {
 		bs, secret := testBackupStorage("my-storage", minioParams())
-		bs.Spec.TLS = &commonv1alpha1.TLSConfig{CA: &commonv1alpha1.CABundleSource{
-			SecretKeyRef: &commonv1alpha1.SecretKeyRef{Name: "ca", Key: "ca.crt"},
+		bs.Spec.TLS = &commonv1.TLSConfig{CA: &commonv1.CABundleSource{
+			SecretKeyRef: &commonv1.SecretKeyRef{Name: "ca", Key: "ca.crt"},
 		}}
 		c, _ := newTestContext(t, instanceWithBackup(storageEntry("my-storage")), bs, secret)
 
@@ -203,7 +203,7 @@ func TestBuildBackupConfig(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Empty(t, repos)
-		assert.Equal(t, corev1alpha1.ReasonTLSOptionUnsupported, storageReason(t, c, "my-storage"))
+		assert.Equal(t, oecorev1.ReasonTLSOptionUnsupported, storageReason(t, c, "my-storage"))
 	})
 
 	t.Run("multiple storages", func(t *testing.T) {

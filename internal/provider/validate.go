@@ -15,8 +15,8 @@ import (
 
 	opensearchv1 "github.com/opensearch-project/opensearch-k8s-operator/opensearch-operator/api/opensearch.org/v1"
 
-	corev1alpha1 "github.com/openeverest/openeverest/v2/api/core/v1alpha1"
-	"github.com/openeverest/openeverest/v2/provider-runtime/controller"
+	oecorev1 "github.com/openeverest/openeverest/api/v2/core/v1"
+	"github.com/openeverest/openeverest/provider-runtime/v2/controller"
 
 	"github.com/openeverest/provider-opensearch/internal/common"
 )
@@ -93,7 +93,7 @@ func (p *Provider) Validate(in controller.ValidationInput) controller.Validation
 	}
 
 	if dashboards, ok := inst.Spec.Components[common.ComponentDashboards]; ok {
-		errs = append(errs, validateServiceType(dashboardsPath.Child("service", "serviceType"), dashboards.Service)...)
+		errs = append(errs, validateServiceType(dashboardsPath.Child("service", "type"), dashboards.Service)...)
 	}
 
 	errs = append(errs, validateBackupSchedules(inst.Spec.Backup)...)
@@ -142,7 +142,7 @@ func validateName(name string) field.ErrorList {
 
 // validateNodeComponent checks a component that renders an OpenSearch node
 // pool.
-func validateNodeComponent(def nodePoolDef, component corev1alpha1.ComponentSpec) field.ErrorList {
+func validateNodeComponent(def nodePoolDef, component oecorev1.ComponentSpec) field.ErrorList {
 	path := componentsPath.Key(def.component)
 	var errs field.ErrorList
 
@@ -173,14 +173,14 @@ func validateNodeComponent(def nodePoolDef, component corev1alpha1.ComponentSpec
 		errs = append(errs, field.Invalid(path.Child("parameters", "configuration"), "", err.Error()))
 	}
 
-	errs = append(errs, validateServiceType(path.Child("service", "serviceType"), component.Service)...)
+	errs = append(errs, validateServiceType(path.Child("service", "type"), component.Service)...)
 	return errs
 }
 
 // validateManagerReplicas requires an odd number of cluster managers: an even
 // count tolerates no more failures than one node fewer. A single one is
 // allowed but has no failover.
-func validateManagerReplicas(manager corev1alpha1.ComponentSpec) (field.ErrorList, string) {
+func validateManagerReplicas(manager oecorev1.ComponentSpec) (field.ErrorList, string) {
 	replicas := ptr.Deref(manager.Replicas, defaultReplicas)
 	path := componentsPath.Key(common.ComponentClusterManager).Child("replicas")
 	if replicas%2 == 0 {
@@ -197,7 +197,7 @@ func validateManagerReplicas(manager corev1alpha1.ComponentSpec) (field.ErrorLis
 // validateBackupSchedules rejects a schedule name that cannot form a valid
 // OpensearchSnapshotPolicy object name (snapshotPolicyName combines it with
 // the Instance name).
-func validateBackupSchedules(backupCfg *corev1alpha1.InstanceBackupSpec) field.ErrorList {
+func validateBackupSchedules(backupCfg *oecorev1.InstanceBackupSpec) field.ErrorList {
 	if backupCfg == nil {
 		return nil
 	}
@@ -215,7 +215,7 @@ func validateBackupSchedules(backupCfg *corev1alpha1.InstanceBackupSpec) field.E
 
 // validateDashboardsVersion requires Dashboards to run the engine's version:
 // OpenSearch Dashboards refuses to connect to a cluster of another version.
-func validateDashboardsVersion(spec *corev1alpha1.ProviderSpec, inst *corev1alpha1.Instance) field.ErrorList {
+func validateDashboardsVersion(spec *oecorev1.ProviderSpec, inst *oecorev1.Instance) field.ErrorList {
 	if _, ok := inst.Spec.Components[common.ComponentDashboards]; !ok {
 		return nil
 	}
@@ -232,7 +232,7 @@ func validateDashboardsVersion(spec *corev1alpha1.ProviderSpec, inst *corev1alph
 // version, else the one from the version bundle in force, else its type's
 // default. This is the order the runtime applies before Sync; Validate and
 // ValidateReferences get the Instance before that resolution.
-func resolveComponentVersion(spec *corev1alpha1.ProviderSpec, inst *corev1alpha1.Instance, component, componentType string) string {
+func resolveComponentVersion(spec *oecorev1.ProviderSpec, inst *oecorev1.Instance, component, componentType string) string {
 	if c, ok := inst.Spec.Components[component]; ok && c.Version != "" {
 		return c.Version
 	}
@@ -278,7 +278,7 @@ func validateVersionChange(from, to string) field.ErrorList {
 
 // validateStorageChange rejects shrinking the volumes and changing their
 // StorageClass, neither of which a StatefulSet can do in place.
-func validateStorageChange(path *field.Path, currentSize resource.Quantity, currentClass string, requested *corev1alpha1.Storage) field.ErrorList {
+func validateStorageChange(path *field.Path, currentSize resource.Quantity, currentClass string, requested *oecorev1.Storage) field.ErrorList {
 	var errs field.ErrorList
 	if requested.Size.Cmp(currentSize) < 0 {
 		errs = append(errs, field.Forbidden(path.Child("storage", "size"),
